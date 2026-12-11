@@ -1,0 +1,336 @@
+@import "tailwindcss";
+
+:root {
+  /* light body (Futurepedia-like): airy, white cards */
+  --background: #f5f7f9;
+  --foreground: #12151a;
+  --surface: #ffffff;
+  --muted: #5c6570;
+  --border: #e1e6ec;
+  --signal: #0f766e;
+  --signal-hover: #0d5f59;
+  --signal-soft: #ddf3ef;
+  --ink-faint: #e8ecf1;
+  /* dark top (AI Kendra-like): header, hero, footer */
+  --ink: #0b1117;
+  --ink-raised: #131c25;
+  --ink-line: #23303d;
+  --ink-text: #e7edf3;
+  --ink-muted: #9aa7b5;
+  --signal-bright: #2dd4bf;
+  --space-layout: clamp(1rem, 0.55rem + 2.2vw, 3rem);
+  --text-body: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --text-hero: clamp(2.5rem, 1.4rem + 4.2vw, 4.75rem);
+  --text-display: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-signal: var(--signal);
+  --color-signal-hover: var(--signal-hover);
+  --color-signal-soft: var(--signal-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-ink-line: var(--ink-line);
+  --color-ink-text: var(--ink-text);
+  --color-ink-muted: var(--ink-muted);
+  --color-signal-bright: var(--signal-bright);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+    font-size: var(--text-body);
+    line-height: 1.55;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* Big numbers (stats, counts, money). Syne has no lining/tabular figures, so its digits
+     jump up and down; the body face has both, so digits sit on one line and line up. */
+  .font-figures {
+    font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .page-pad {
+    padding-inline: var(--space-layout);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+  }
+
+  .ink-grid {
+    background-color: var(--ink);
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--ink-line) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--ink-line) 55%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+    background-position: -1px -1px;
+  }
+
+  .index-grid {
+    background-color: var(--background);
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--border) 70%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--border) 70%, transparent) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: -1px -1px;
+  }
+
+  .animate-rise {
+    animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-rise-delay {
+    animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+
+  .animate-rise-delay-2 {
+    animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Category colour and card hover. Outside any layer on purpose: Tailwind 4 drops these from
+   @layer utilities (hover/descendant selectors), and .card (a utility) would override the hover
+   border if they sat in a lower layer. */
+/* Category colour (set --cat with catStyle()): dot, soft chip, strong fill. */
+.cat-dot {
+  background: var(--cat, var(--signal));
+}
+
+.cat-dot-light {
+  background: color-mix(in srgb, var(--cat, var(--signal)) 45%, white);
+}
+
+.cat-chip {
+  background: color-mix(in srgb, var(--cat, var(--signal)) 10%, white);
+  color: var(--cat, var(--signal));
+}
+
+.cat-fill {
+  background: var(--cat, var(--signal));
+  color: #fff;
+}
+
+.cat-text {
+  color: var(--cat, var(--signal));
+}
+
+/* Clickable cards: border takes the category colour and the card lifts slightly. */
+.lift {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease-out,
+    border-color 220ms ease-out;
+}
+
+.lift:hover,
+.lift:focus-visible {
+  border-color: color-mix(in srgb, var(--cat, var(--signal)) 60%, var(--border));
+  box-shadow:
+    0 16px 32px -20px color-mix(in srgb, var(--cat, var(--signal)) 55%, transparent),
+    0 2px 6px -2px rgb(15 23 42 / 0.06);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lift:hover {
+    transform: translateY(-3px);
+  }
+
+  .lift:hover .lift-logo {
+    transform: scale(1.06);
+  }
+}
+
+.lift-logo {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Blog post reading progress: a thin bar in the topic colour that fills as the page scrolls.
+   Pure CSS (scroll-driven animation); browsers without support simply don't show it. */
+.read-progress {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 60;
+  height: 3px;
+  background: var(--cat, var(--signal));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .read-progress {
+    animation: read-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .read-progress {
+    display: none;
+  }
+}
+
+@keyframes read-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Blog post covers (components/post-cover.tsx): the topic colour deepened towards ink, with the
+   same grid lines as the dark top of the site. */
+.post-cover {
+  background-color: color-mix(in srgb, var(--cat, var(--signal)) 74%, var(--ink));
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-size: 44px 44px; /* fixed: container units on the container itself would not follow its own width */
+  background-position: -1px -1px;
+}
+
+.post-cover-numeral {
+  color: transparent;
+  -webkit-text-stroke: max(1.5px, 0.3cqw) rgb(255 255 255 / 0.15);
+}
+
+/* GITEX company list (components/gitex-directory.tsx): one short class per repeated part, because
+   the page has 473 rows and long utility lists on each would make the page several times larger. */
+.gx-row {
+  display: grid;
+  gap: 0.375rem 1.5rem;
+  padding: 0.875rem 1rem;
+}
+@media (min-width: 48rem) {
+  .gx-row {
+    grid-template-columns: minmax(0, 1fr) 13rem 14rem;
+    align-items: center;
+    padding-inline: 1.25rem;
+  }
+}
+.gx-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.gx-name {
+  font-weight: 600;
+  line-height: 1.375;
+}
+.gx-badge {
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+}
+.gx-ai {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.gx-automation {
+  background: #ffedd5;
+  color: #9a3412;
+}
+.gx-sub,
+.gx-links,
+.gx-place {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.gx-sub {
+  margin-top: 0.125rem;
+  color: var(--muted);
+}
+.gx-place small {
+  display: block;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--muted);
+}
+.gx-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+}
+.gx-links a {
+  display: inline-flex;
+  min-height: 2.5rem;
+  min-width: 0;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 500;
+  color: var(--signal);
+  overflow-wrap: anywhere;
+}
+.gx-links a:hover {
+  text-decoration: underline;
+}

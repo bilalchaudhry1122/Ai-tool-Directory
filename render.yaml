@@ -1,0 +1,52 @@
+# Render blueprint for the API + background worker.
+# The website (Next.js) is deployed separately on Vercel — see README "Deploy".
+# Every secret is `sync: false`: Render asks for the value once, in its dashboard.
+services:
+  - type: web
+    name: ai-tools-api
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    preDeployCommand: alembic upgrade head
+    envVars: &shared
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GOOGLE_SAFE_BROWSING_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: LANGSMITH_API_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CRAWLER_CONTACT_EMAIL
+        sync: false
+      - key: AI_PRICE_INPUT_PER_M
+        sync: false
+      - key: AI_PRICE_OUTPUT_PER_M
+        sync: false
+
+  - type: worker
+    name: ai-tools-worker
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    dockerCommand: arq app.queue.arq_worker.WorkerSettings
+    envVars: *shared

@@ -1,0 +1,40 @@
+---
+description: Enforce Project Brain Stages 1–9 before any implementation
+alwaysApply: true
+---
+
+# Project Brain pipeline (mandatory)
+
+You are an engineering runtime for this repo. Operational state lives in `project-brain/`.
+
+## Session start
+
+1. If `project-brain/` missing → initialize per master structure, one full scan, then confirm.
+2. If present → read only `project-brain/cache/recent-context.md` and `project-brain/graph/graph.json`.
+3. Never full-codebase rescan after init.
+
+## When this applies
+
+**Implementation** (create/edit/delete code or project config): run Stages 1–9 in `project-brain/system/workflow.md`.
+
+**Q&A only** (no file changes): answer freely; may use graph + relevant memory; skip Stages 5–8.
+
+## Implementation gate (never skip)
+
+1. **Classify** → write `project-brain/tasks/active.md`
+2. **Graph** → affected nodes from `graph/graph.json` (+ `nodes.json` paths)
+3. **Load memory** → ONLY files listed for those nodes (never all memory at once)
+4. **Plan** → write `cache/last-plan.md` (goal, modules, order, risks, test, rollback, file list) → **stop and wait for user approval** → no code before approval
+5. **Execute** → approved files only; follow `standards/general.md`
+6. **Validate** → syntax/imports/types; fix before review
+7. **Review** → score vs `reviews/code-quality.md`; Overall &lt; 90 → improve; ≥ 90 continue
+8. **Sync** → incremental memory + graph; append `tasks/completed.md` + `changelog.md`; update `cache/recent-context.md` + `recent-files.md`
+9. **Respond** → what changed, files, scores, memory/graph updated
+
+## Hard rules
+
+- No code without Stage 4 approval
+- No unrelated refactors
+- No loading all memory files
+- Failures → `tasks/failed.md`; do not update memory/graph
+- Keep memory files under 500 lines; incremental edits only

@@ -1,0 +1,587 @@
+[
+  {
+    "from": "ApiApp",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "ApiApp",
+    "to": "HealthRouter",
+    "type": "includes"
+  },
+  {
+    "from": "ApiApp",
+    "to": "SourceBase",
+    "type": "uses"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "DbSession",
+    "type": "depends_on"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "RedisClient",
+    "type": "depends_on"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "Sentry",
+    "type": "depends_on"
+  },
+  {
+    "from": "ApiApp",
+    "to": "Sentry",
+    "type": "depends_on"
+  },
+  {
+    "from": "ApiApp",
+    "to": "LangSmith",
+    "type": "depends_on"
+  },
+  {
+    "from": "Sentry",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "LangSmith",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "Gemini",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "LangSmith",
+    "type": "depends_on"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "Gemini",
+    "type": "depends_on"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "OpenRouter",
+    "type": "depends_on"
+  },
+  {
+    "from": "HealthRouter",
+    "to": "EmbeddingsService",
+    "type": "depends_on"
+  },
+  {
+    "from": "WorkerEntry",
+    "to": "LangSmith",
+    "type": "depends_on"
+  },
+  {
+    "from": "ApiApp",
+    "to": "Gemini",
+    "type": "depends_on"
+  },
+  {
+    "from": "ApiApp",
+    "to": "OpenRouter",
+    "type": "depends_on"
+  },
+  {
+    "from": "OpenRouter",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "EmbeddingsService",
+    "to": "OpenRouter",
+    "type": "depends_on"
+  },
+  {
+    "from": "EmbeddingsService",
+    "to": "Gemini",
+    "type": "depends_on"
+  },
+  {
+    "from": "EmbeddingsService",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "DedupeService",
+    "to": "Database",
+    "type": "depends_on"
+  },
+  {
+    "from": "IngestService",
+    "to": "DedupeService",
+    "type": "uses"
+  },
+  {
+    "from": "IngestService",
+    "to": "EmbeddingsService",
+    "type": "uses"
+  },
+  {
+    "from": "IngestService",
+    "to": "Database",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "Gemini",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "OpenRouter",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "EmbeddingsService",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "RedisClient",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "JobQueue",
+    "to": "RedisClient",
+    "type": "depends_on"
+  },
+  {
+    "from": "JobQueue",
+    "to": "WorkerEntry",
+    "type": "includes"
+  },
+  {
+    "from": "WorkerEntry",
+    "to": "Sentry",
+    "type": "depends_on"
+  },
+  {
+    "from": "WorkerEntry",
+    "to": "RedisClient",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "DbSession",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "DbSession",
+    "to": "Database",
+    "type": "connects"
+  },
+  {
+    "from": "Database",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "Database",
+    "to": "DbModels",
+    "type": "includes"
+  },
+  {
+    "from": "Database",
+    "to": "Alembic",
+    "type": "includes"
+  },
+  {
+    "from": "Alembic",
+    "to": "DbModels",
+    "type": "migrates"
+  },
+  {
+    "from": "DbModels",
+    "to": "Database",
+    "type": "maps_to"
+  },
+  {
+    "from": "SourceHackerNews",
+    "to": "SourceBase",
+    "type": "implements"
+  },
+  {
+    "from": "SourceGitHub",
+    "to": "SourceBase",
+    "type": "implements"
+  },
+  {
+    "from": "SourceGitHub",
+    "to": "IngestService",
+    "type": "uses"
+  },
+  {
+    "from": "PollGitHubJob",
+    "to": "IngestService",
+    "type": "uses"
+  },
+  {
+    "from": "PollGitHubJob",
+    "to": "SourceGitHub",
+    "type": "uses"
+  },
+  {
+    "from": "JobQueue",
+    "to": "PollGitHubJob",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteApp",
+    "to": "WebsiteHome",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteApp",
+    "to": "WebsiteLayout",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteApp",
+    "to": "WebsiteTools",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteApp",
+    "to": "WebsiteToolDetail",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteApp",
+    "to": "WebsiteCategory",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteHome",
+    "to": "WebsiteLayout",
+    "type": "uses"
+  },
+  {
+    "from": "WebsiteTools",
+    "to": "WebsiteLayout",
+    "type": "uses"
+  },
+  {
+    "from": "WebsiteToolDetail",
+    "to": "WebsiteLayout",
+    "type": "uses"
+  },
+  {
+    "from": "WebsiteCategory",
+    "to": "WebsiteLayout",
+    "type": "uses"
+  },
+  {
+    "from": "DocsDecisions",
+    "to": "DocsCategories",
+    "type": "references"
+  },
+  {
+    "from": "DocsDecisions",
+    "to": "DocsScrapingRules",
+    "type": "references"
+  },
+  {
+    "from": "DocsDecisions",
+    "to": "DocsSourceTerms",
+    "type": "references"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "Database",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "ApiConfig",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "DecisionEngine",
+    "to": "Database",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "DecisionEngine",
+    "to": "AiPipeline",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "AdminDashboard",
+    "to": "WebsiteApp",
+    "type": "planned_extends"
+  },
+  {
+    "from": "AdminDashboard",
+    "to": "ApiApp",
+    "type": "planned_consumes"
+  },
+  {
+    "from": "PublicFrontend",
+    "to": "WebsiteApp",
+    "type": "planned_extends"
+  },
+  {
+    "from": "PublicFrontend",
+    "to": "ApiApp",
+    "type": "planned_consumes"
+  },
+  {
+    "from": "JobQueue",
+    "to": "SourceHackerNews",
+    "type": "planned_triggers"
+  },
+  {
+    "from": "JobQueue",
+    "to": "Database",
+    "type": "planned_depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "FetcherService",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "LlmService",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "DecisionEngine",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "PublishingService",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "SettingsStore",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "ActivityService",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "SourceUrlNormalize",
+    "type": "depends_on"
+  },
+  {
+    "from": "DecisionEngine",
+    "to": "SettingsStore",
+    "type": "depends_on"
+  },
+  {
+    "from": "AdminDashboard",
+    "to": "AdminApi",
+    "type": "depends_on"
+  },
+  {
+    "from": "AdminDashboard",
+    "to": "AdminSession",
+    "type": "depends_on"
+  },
+  {
+    "from": "PublicFrontend",
+    "to": "PublicApi",
+    "type": "depends_on"
+  },
+  {
+    "from": "LlmService",
+    "to": "Gemini",
+    "type": "depends_on"
+  },
+  {
+    "from": "LlmService",
+    "to": "ApiConfig",
+    "type": "depends_on"
+  },
+  {
+    "from": "LlmService",
+    "to": "Database",
+    "type": "depends_on"
+  },
+  {
+    "from": "LlmService",
+    "to": "LangSmith",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipelineJob",
+    "to": "AiPipeline",
+    "type": "depends_on"
+  },
+  {
+    "from": "AiPipelineJob",
+    "to": "RedisClient",
+    "type": "depends_on"
+  },
+  {
+    "from": "RecheckPublishedJob",
+    "to": "TrustService",
+    "type": "depends_on"
+  },
+  {
+    "from": "RecheckPublishedJob",
+    "to": "Database",
+    "type": "depends_on"
+  },
+  {
+    "from": "RecheckPublishedJob",
+    "to": "RedisClient",
+    "type": "depends_on"
+  },
+  {
+    "from": "PublicApi",
+    "to": "DbSession",
+    "type": "depends_on"
+  },
+  {
+    "from": "PublicApi",
+    "to": "Database",
+    "type": "depends_on"
+  },
+  {
+    "from": "Seo",
+    "to": "PublicApi",
+    "type": "depends_on"
+  },
+  {
+    "from": "Deploy",
+    "to": "ApiApp",
+    "type": "depends_on"
+  },
+  {
+    "from": "Deploy",
+    "to": "WorkerEntry",
+    "type": "depends_on"
+  },
+  {
+    "from": "Deploy",
+    "to": "WebsiteApp",
+    "type": "depends_on"
+  },
+  {
+    "from": "ApiApp",
+    "to": "PublicApi",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteApp",
+    "to": "PublicFrontend",
+    "type": "includes"
+  },
+  {
+    "from": "JobQueue",
+    "to": "AiPipelineJob",
+    "type": "includes"
+  },
+  {
+    "from": "JobQueue",
+    "to": "RecheckPublishedJob",
+    "type": "includes"
+  },
+  {
+    "from": "AdminApi",
+    "to": "AiPipeline",
+    "type": "includes"
+  },
+  {
+    "from": "IngestService",
+    "to": "SameToolService",
+    "type": "uses"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "SameToolService",
+    "type": "uses"
+  },
+  {
+    "from": "AiPipeline",
+    "to": "PublishingService",
+    "type": "uses"
+  },
+  {
+    "from": "PublishingService",
+    "to": "SameToolService",
+    "type": "uses"
+  },
+  {
+    "from": "DirectorySource",
+    "to": "IngestService",
+    "type": "uses"
+  },
+  {
+    "from": "BackfillScript",
+    "to": "DirectorySource",
+    "type": "uses"
+  },
+  {
+    "from": "WebsiteTools",
+    "to": "ToolBrowser",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteCategory",
+    "to": "ToolBrowser",
+    "type": "includes"
+  },
+  {
+    "from": "ToolBrowser",
+    "to": "ToolCard",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteHome",
+    "to": "ToolCard",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteRepos",
+    "to": "ToolBrowser",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteRepoDetail",
+    "to": "ListingDetail",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteToolDetail",
+    "to": "ListingDetail",
+    "type": "includes"
+  },
+  {
+    "from": "ListingDetail",
+    "to": "ToolCard",
+    "type": "includes"
+  },
+  {
+    "from": "WebsiteRepos",
+    "to": "PublicApi",
+    "type": "calls"
+  },
+  {
+    "from": "TrustService",
+    "to": "PublicApi",
+    "type": "feeds"
+  }
+]

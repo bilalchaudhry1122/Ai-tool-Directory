@@ -1,0 +1,30 @@
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  /* config options here */
+  cacheComponents: true,
+  partialPrefetching: true,
+  // Pictures uploaded in the blog editor are served at /media/<id> (app/media/[id]/route.ts).
+  images: { localPatterns: [{ pathname: "/media/**", search: "" }] },
+  experimental: {
+    // The blog editor uploads pictures (up to 5 MB) through a Server Action.
+    serverActions: { bodySizeLimit: "6mb" },
+  },
+  // News is part of the Blog now. Old links keep working (the ?keyword= query is carried over).
+  async redirects() {
+    return [
+      { source: "/news", destination: "/blog", permanent: true },
+      { source: "/news/:slug", destination: "/blog/:slug", permanent: true },
+    ];
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;

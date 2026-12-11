@@ -1,0 +1,295 @@
+{
+  "ApiApp": [
+    "ApiConfig",
+    "HealthRouter",
+    "DiscoveryApi",
+    "SourceBase",
+    "Sentry",
+    "LangSmith",
+    "Gemini",
+    "OpenRouter",
+    "AdminAuth",
+    "AdminApi",
+    "PublicApi"
+  ],
+  "ApiConfig": [],
+  "HealthRouter": [
+    "ApiConfig",
+    "DbSession",
+    "RedisClient",
+    "Sentry",
+    "LangSmith",
+    "Gemini",
+    "OpenRouter",
+    "EmbeddingsService"
+  ],
+  "DiscoveryApi": [
+    "DbSession",
+    "Database"
+  ],
+  "IngestService": [
+    "Database",
+    "DedupeService",
+    "DirectorySource",
+    "EmbeddingsService",
+    "SameToolService",
+    "SourceBase",
+    "SourceGitHub",
+    "SourceHackerNews"
+  ],
+  "DedupeService": [
+    "Database"
+  ],
+  "EmbeddingsService": [
+    "OpenRouter",
+    "Gemini",
+    "ApiConfig"
+  ],
+  "OpenRouter": [
+    "ApiConfig"
+  ],
+  "PollHackerNewsJob": [
+    "IngestService",
+    "SourceHackerNews",
+    "RedisClient"
+  ],
+  "Sentry": [
+    "ApiConfig"
+  ],
+  "LangSmith": [
+    "ApiConfig"
+  ],
+  "Gemini": [
+    "ApiConfig"
+  ],
+  "SourceBase": [],
+  "SourceHackerNews": [
+    "SourceBase",
+    "IngestService"
+  ],
+  "SourceGitHub": [
+    "SourceBase",
+    "IngestService"
+  ],
+  "PollGitHubJob": [
+    "IngestService",
+    "SourceGitHub",
+    "RedisClient"
+  ],
+  "WebsiteApp": [
+    "WebsiteHome",
+    "WebsiteLayout",
+    "WebsiteTools",
+    "WebsiteToolDetail",
+    "WebsiteCategory",
+    "AdminDashboard",
+    "PublicFrontend",
+    "Seo"
+  ],
+  "WebsiteHome": [
+    "PublicFrontend",
+    "ToolCard",
+    "WebsiteLayout"
+  ],
+  "WebsiteLayout": [],
+  "WebsiteTools": [
+    "PublicFrontend",
+    "ToolBrowser",
+    "WebsiteLayout"
+  ],
+  "WebsiteToolDetail": [
+    "PublicFrontend",
+    "ToolCard",
+    "WebsiteLayout"
+  ],
+  "WebsiteCategory": [
+    "PublicFrontend",
+    "ToolBrowser",
+    "WebsiteLayout"
+  ],
+  "DocsDecisions": [
+    "DocsCategories",
+    "DocsScrapingRules",
+    "DocsSourceTerms"
+  ],
+  "DocsCategories": [],
+  "DocsScrapingRules": [],
+  "DocsSourceTerms": [],
+  "DocsAccounts": [],
+  "ProjectBrain": [
+    "Graph",
+    "Memory",
+    "Tasks",
+    "Cache",
+    "Standards",
+    "Reviews"
+  ],
+  "Graph": [],
+  "Memory": [],
+  "Tasks": [],
+  "Cache": [],
+  "Standards": [],
+  "Reviews": [],
+  "Database": [
+    "ApiConfig",
+    "DbModels",
+    "Alembic"
+  ],
+  "DbModels": [
+    "Database"
+  ],
+  "Alembic": [
+    "Database",
+    "DbModels"
+  ],
+  "DbSession": [
+    "ApiConfig",
+    "Database"
+  ],
+  "JobQueue": [
+    "RedisClient",
+    "WorkerEntry",
+    "DummyHeartbeatJob",
+    "PollHackerNewsJob",
+    "PollGitHubJob",
+    "TrustChecksJob",
+    "PollDirectoriesJob",
+    "AiPipelineJob",
+    "RecheckPublishedJob"
+  ],
+  "DummyHeartbeatJob": [
+    "RedisClient"
+  ],
+  "RedisClient": [
+    "ApiConfig"
+  ],
+  "WorkerEntry": [
+    "Sentry",
+    "RedisClient",
+    "LangSmith",
+    "JobQueue"
+  ],
+  "AiPipeline": [
+    "ActivityService",
+    "ApiConfig",
+    "Database",
+    "DecisionEngine",
+    "FetcherService",
+    "LlmService",
+    "PublishingService",
+    "SameToolService",
+    "SettingsStore",
+    "SourceUrlNormalize"
+  ],
+  "DecisionEngine": [
+    "SettingsStore"
+  ],
+  "AdminDashboard": [
+    "WebsiteApp",
+    "AdminApi",
+    "AdminSession"
+  ],
+  "PublicFrontend": [
+    "WebsiteApp",
+    "PublicApi"
+  ],
+  "FetcherService": [
+    "ApiConfig",
+    "Database",
+    "SourceUrlNormalize"
+  ],
+  "SourceUrlNormalize": [],
+  "TrustService": [
+    "ApiConfig",
+    "Database",
+    "FetcherService"
+  ],
+  "TrustChecksJob": [
+    "TrustService",
+    "RedisClient"
+  ],
+  "AdminAuth": [
+    "ApiConfig",
+    "Security"
+  ],
+  "Security": [
+    "ApiConfig"
+  ],
+  "AdminApi": [
+    "AdminAuth",
+    "DbSession",
+    "TrustService",
+    "PublishingService",
+    "SettingsStore",
+    "ActivityService",
+    "SourceDirectory",
+    "AiPipeline"
+  ],
+  "PublishingService": [
+    "Database",
+    "SameToolService"
+  ],
+  "SettingsStore": [
+    "Database"
+  ],
+  "ActivityService": [
+    "Database"
+  ],
+  "AdminSession": [],
+  "SourceDirectory": [
+    "SourceBase",
+    "FetcherService",
+    "IngestService",
+    "Database",
+    "SourceUrlNormalize"
+  ],
+  "PollDirectoriesJob": [
+    "SourceDirectory",
+    "Database"
+  ],
+  "LlmService": [
+    "Gemini",
+    "ApiConfig",
+    "Database",
+    "LangSmith"
+  ],
+  "AiPipelineJob": [
+    "AiPipeline",
+    "RedisClient"
+  ],
+  "RecheckPublishedJob": [
+    "TrustService",
+    "Database",
+    "RedisClient"
+  ],
+  "PublicApi": [
+    "DbSession",
+    "Database"
+  ],
+  "Seo": [
+    "PublicApi"
+  ],
+  "Deploy": [
+    "ApiApp",
+    "WorkerEntry",
+    "WebsiteApp"
+  ],
+  "SameToolService": [
+    "Database",
+    "DbModels"
+  ],
+  "DirectorySource": [
+    "Database",
+    "IngestService",
+    "SourceBase"
+  ],
+  "BackfillScript": [
+    "DirectorySource",
+    "RedisClient"
+  ],
+  "ToolBrowser": [
+    "PublicApi",
+    "ToolCard"
+  ],
+  "ToolCard": []
+}

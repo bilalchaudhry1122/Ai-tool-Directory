@@ -1,0 +1,466 @@
+{
+  "ApiApp": {
+    "kind": "backend",
+    "path": "api/app/main.py",
+    "memory": [
+      "backend",
+      "api"
+    ]
+  },
+  "ApiConfig": {
+    "kind": "backend",
+    "path": "api/app/core/config.py",
+    "memory": [
+      "backend",
+      "dependencies"
+    ]
+  },
+  "HealthRouter": {
+    "kind": "api",
+    "path": "api/app/api/health.py",
+    "memory": [
+      "api",
+      "backend"
+    ]
+  },
+  "SourceBase": {
+    "kind": "backend",
+    "path": "api/app/sources/base.py",
+    "memory": [
+      "backend",
+      "patterns"
+    ]
+  },
+  "SourceHackerNews": {
+    "kind": "backend",
+    "path": "api/app/sources/hackernews.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "patterns"
+    ]
+  },
+  "SourceGitHub": {
+    "kind": "backend",
+    "path": "api/app/sources/github.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "patterns"
+    ]
+  },
+  "IngestService": {
+    "kind": "backend",
+    "path": "api/app/services/ingest.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "database"
+    ]
+  },
+  "DedupeService": {
+    "kind": "backend",
+    "path": "api/app/services/dedupe.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "database"
+    ]
+  },
+  "EmbeddingsService": {
+    "kind": "backend",
+    "path": "api/app/services/embeddings.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "dependencies"
+    ]
+  },
+  "OpenRouter": {
+    "kind": "backend",
+    "path": "api/app/core/openrouter_client.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "dependencies"
+    ]
+  },
+  "DiscoveryApi": {
+    "kind": "api",
+    "path": "api/app/api/discovery.py",
+    "status": "active",
+    "memory": [
+      "api",
+      "backend"
+    ]
+  },
+  "WebsiteApp": {
+    "kind": "frontend",
+    "path": "website/",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "WebsiteHome": {
+    "kind": "frontend",
+    "path": "website/src/app/page.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "WebsiteLayout": {
+    "kind": "frontend",
+    "path": "website/src/app/layout.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "WebsiteTools": {
+    "kind": "frontend",
+    "path": "website/src/app/tools/page.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "WebsiteToolDetail": {
+    "kind": "frontend",
+    "path": "website/src/app/tools/[slug]/page.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "WebsiteCategory": {
+    "kind": "frontend",
+    "path": "website/src/app/categories/[slug]/page.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "DocsDecisions": {
+    "kind": "docs",
+    "path": "docs/decisions.md",
+    "memory": [
+      "overview"
+    ]
+  },
+  "DocsCategories": {
+    "kind": "docs",
+    "path": "docs/categories.md",
+    "memory": [
+      "overview",
+      "patterns"
+    ]
+  },
+  "DocsScrapingRules": {
+    "kind": "docs",
+    "path": "docs/scraping-rules.md",
+    "memory": [
+      "patterns"
+    ]
+  },
+  "DocsSourceTerms": {
+    "kind": "docs",
+    "path": "docs/source-terms.md",
+    "memory": [
+      "overview"
+    ]
+  },
+  "DocsAccounts": {
+    "kind": "docs",
+    "path": "docs/accounts-checklist.md",
+    "memory": [
+      "dependencies"
+    ]
+  },
+  "ProjectBrain": {
+    "kind": "meta",
+    "path": "project-brain/",
+    "memory": [
+      "overview"
+    ]
+  },
+  "Graph": {
+    "kind": "meta",
+    "path": "project-brain/graph/",
+    "memory": []
+  },
+  "Memory": {
+    "kind": "meta",
+    "path": "project-brain/memory/",
+    "memory": []
+  },
+  "Tasks": {
+    "kind": "meta",
+    "path": "project-brain/tasks/",
+    "memory": []
+  },
+  "Cache": {
+    "kind": "meta",
+    "path": "project-brain/cache/",
+    "memory": []
+  },
+  "Standards": {
+    "kind": "meta",
+    "path": "project-brain/standards/general.md",
+    "memory": []
+  },
+  "Reviews": {
+    "kind": "meta",
+    "path": "project-brain/reviews/code-quality.md",
+    "memory": []
+  },
+  "Database": {
+    "kind": "database",
+    "path": "api/app/db/",
+    "status": "schema-migrated",
+    "memory": [
+      "database"
+    ]
+  },
+  "DbModels": {
+    "kind": "database",
+    "path": "api/app/db/models/",
+    "status": "active",
+    "memory": [
+      "database",
+      "backend"
+    ]
+  },
+  "Alembic": {
+    "kind": "database",
+    "path": "api/alembic/",
+    "status": "active",
+    "memory": [
+      "database"
+    ]
+  },
+  "DbSession": {
+    "kind": "database",
+    "path": "api/app/db/session.py",
+    "status": "active",
+    "memory": [
+      "database",
+      "backend"
+    ]
+  },
+  "RedisClient": {
+    "kind": "backend",
+    "path": "api/app/queue/redis_client.py",
+    "status": "connected",
+    "memory": [
+      "backend",
+      "dependencies"
+    ]
+  },
+  "Sentry": {
+    "kind": "backend",
+    "path": "api/app/core/sentry.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "dependencies"
+    ]
+  },
+  "LangSmith": {
+    "kind": "backend",
+    "path": "api/app/core/langsmith_client.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "dependencies"
+    ]
+  },
+  "Gemini": {
+    "kind": "backend",
+    "path": "api/app/core/gemini_client.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "dependencies"
+    ]
+  },
+  "WorkerEntry": {
+    "kind": "backend",
+    "path": "api/app/worker.py",
+    "status": "stub",
+    "memory": [
+      "backend"
+    ]
+  },
+  "JobQueue": {
+    "kind": "backend",
+    "path": "api/app/queue/",
+    "status": "arq-active",
+    "memory": [
+      "backend"
+    ]
+  },
+  "DummyHeartbeatJob": {
+    "kind": "backend",
+    "path": "api/app/queue/jobs.py",
+    "status": "active",
+    "memory": [
+      "backend"
+    ]
+  },
+  "AiPipeline": {
+    "kind": "backend",
+    "path": "api/app/services/pipeline.py",
+    "memory": [
+      "backend"
+    ]
+  },
+  "DecisionEngine": {
+    "kind": "backend",
+    "path": "api/app/services/decision.py",
+    "memory": [
+      "backend"
+    ]
+  },
+  "AdminDashboard": {
+    "kind": "frontend",
+    "path": "website/src/app/admin",
+    "memory": [
+      "frontend",
+      "api"
+    ]
+  },
+  "PublicFrontend": {
+    "kind": "frontend",
+    "path": "website/src/lib/api.ts",
+    "memory": [
+      "frontend",
+      "api"
+    ]
+  },
+  "LlmService": {
+    "kind": "backend",
+    "path": "api/app/services/llm.py",
+    "memory": [
+      "backend"
+    ]
+  },
+  "AiPipelineJob": {
+    "kind": "backend",
+    "path": "api/app/queue/jobs.py",
+    "memory": [
+      "backend"
+    ]
+  },
+  "RecheckPublishedJob": {
+    "kind": "backend",
+    "path": "api/app/queue/jobs.py",
+    "memory": [
+      "backend"
+    ]
+  },
+  "PublicApi": {
+    "kind": "api",
+    "path": "api/app/api/public.py",
+    "memory": [
+      "api",
+      "backend"
+    ]
+  },
+  "Seo": {
+    "kind": "frontend",
+    "path": "website/src/app/sitemap.ts",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "Deploy": {
+    "kind": "infra",
+    "path": "render.yaml",
+    "memory": [
+      "architecture"
+    ]
+  },
+  "SameToolService": {
+    "kind": "backend",
+    "path": "api/app/services/same_tool.py",
+    "status": "active",
+    "memory": [
+      "backend",
+      "database"
+    ]
+  },
+  "DirectorySource": {
+    "kind": "backend",
+    "path": "api/app/sources/directory.py",
+    "status": "active",
+    "memory": [
+      "backend"
+    ]
+  },
+  "PublishingService": {
+    "kind": "backend",
+    "path": "api/app/services/publishing.py",
+    "status": "active",
+    "memory": [
+      "backend"
+    ]
+  },
+  "TrustService": {
+    "kind": "backend",
+    "path": "api/app/services/trust.py",
+    "status": "active",
+    "memory": [
+      "backend"
+    ]
+  },
+  "BackfillScript": {
+    "kind": "script",
+    "path": "api/scripts/backfill_directories.py",
+    "status": "active",
+    "memory": [
+      "backend"
+    ]
+  },
+  "ToolBrowser": {
+    "kind": "frontend",
+    "path": "website/src/components/tool-browser.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "ToolCard": {
+    "kind": "frontend",
+    "path": "website/src/components/tool-card.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "ListingDetail": {
+    "kind": "frontend",
+    "path": "website/src/components/listing-detail.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "WebsiteRepos": {
+    "kind": "frontend",
+    "path": "website/src/app/(site)/repos/page.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  },
+  "WebsiteRepoDetail": {
+    "kind": "frontend",
+    "path": "website/src/app/(site)/repos/[slug]/page.tsx",
+    "status": "active",
+    "memory": [
+      "frontend"
+    ]
+  }
+}
