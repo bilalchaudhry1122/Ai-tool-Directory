@@ -25,7 +25,10 @@ from app.services.embeddings import (
     candidate_embed_text,
     embed_texts,
     embeddings_available,
+    last_used,
 )
+from app.services import settings_store
+from app.services.llm import ai_budget, log_embedding_call
 from app.services.same_tool import dedupe_key, site_name_key
 from app.sources.base import CandidateIn
 from app.sources.url_normalize import normalize_website_url
@@ -206,14 +209,23 @@ def _apply_embedding_dedupe(
         logger.warning("embeddings unavailable; inserting without near-dupe check")
         return [_public_row(row) for row in pending]
 
+    budget = ai_budget(session, settings_store.get_all(session))
+    if budget.status:
+        logger.info("%s; inserting without near-dupe check", budget.reason)
+        return [_public_row(row) for row in pending]
+
+    texts = [row["_embed_text"] for row in pending]
     try:
-        vectors = embed_texts([row["_embed_text"] for row in pending])
+        vectors = embed_texts(texts)
     except EmbeddingsPaused:
         logger.info("free embeddings paused; inserting without near-dupe check")
         return [_public_row(row) for row in pending]
     except Exception:  # noqa: BLE001
         logger.exception("embedding batch failed; inserting without near-dupe check")
         return [_public_row(row) for row in pending]
+
+    provider, model = last_used()
+    log_embedding_call(session, texts, provider=provider, model=model)  # saved with the new rows
 
     if len(vectors) != len(pending):
         logger.error("embedding count mismatch; inserting without near-dupe check")

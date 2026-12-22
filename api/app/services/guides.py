@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import difflib
 import logging
-import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -25,9 +24,11 @@ from app.db.models.tool import Tool
 from app.db.session import get_engine, run_db
 from app.services import settings_store
 from app.services.activity import log_activity
-from app.services.blog import _URL_IN_TEXT, post_text, unique_slug
+from app.services.blog import _URL_IN_TEXT, apply_seo, post_text, seo_content, taken_keyphrases, unique_slug
+from app.services.blog_seo import auto_seo
+from app.services.blog_seo import CATEGORY_STEMS, topic_category  # noqa: F401 (re-exported)
 from app.services.decision import copy_ratio
-from app.services.llm import QuotaExhausted, all_providers_paused, generate_guide, log_ai_call, spent_today
+from app.services.llm import QuotaExhausted, ai_budget, all_providers_paused, generate_guide, log_ai_call
 from app.services.news import keyword_terms
 
 logger = logging.getLogger("services.guides")
@@ -46,18 +47,6 @@ SIMILAR_TITLE = 0.8
 RECENT_DAYS = 60
 FREE_WORDS = {"free", "freemium", "open-source", "opensource"}
 FREE_PRICES = ("free", "freemium", "open-source")
-# Topic words -> our category (first match wins; same order as the website's topic colours).
-CATEGORY_STEMS = [
-    (r"\b(video|film|animat)", "video"),
-    (r"\b(cod|program|develop)", "coding"),
-    (r"\b(image|photo|art\b|design|logo|avatar)", "image-generation"),
-    (r"\b(audio|voice|music|speech|podcast)", "audio"),
-    (r"\b(writ|copy|essay|content)", "writing"),
-    (r"\b(market|seo\b|ads?\b|social)", "marketing"),
-    (r"\b(financ|money|trading|invest|account)", "finance"),
-    (r"\b(chat|assistant|bot)", "chatbots"),
-    (r"\b(agent|automat|productiv|workflow)", "productivity"),
-]
 # Never in a guide, whatever the topic.
 EXCLUDE_WORDS = ("nsfw", "uncensored", "adult", "porn", "casino", "gambling")
 
@@ -70,14 +59,6 @@ def topic_filter(topic: str) -> tuple[list[str], bool]:
     free = any(t in FREE_WORDS for t in terms)
     words = [t.rstrip("s") for t in terms if t not in FREE_WORDS and t not in {"best", "top", "tool", "tools"}]
     return words, free
-
-
-def topic_category(topic: str) -> str | None:
-    """'AI coding assistants' -> 'coding'; None when no category fits."""
-    for pattern, cat in CATEGORY_STEMS:
-        if re.search(pattern, topic, re.I):
-            return cat
-    return None
 
 
 def decide_guide(draft: dict, *, topic: str, tool_texts: dict[str, str], recent_titles: list[str],
@@ -163,8 +144,9 @@ def _prepare(engine, keyword_id: str | None, force: bool):
         settings = settings_store.get_all(session)
         if not settings["blog_enabled"] and not force:
             return ("stop", {"status": "off"})
-        if float(settings["daily_ai_cap_usd"]) - spent_today(session) <= 0:
-            return ("stop", {"status": "daily_cap_reached"})
+        budget = ai_budget(session, settings, blog=True)
+        if budget.status:
+            return ("stop", {"status": budget.status})
         if all_providers_paused():
             return ("stop", {"status": "free_quota_used_up"})
         now = datetime.now(timezone.utc)
@@ -222,7 +204,7 @@ def matching_tools(engine, topic: str, limit: int = MAX_TOOLS) -> list[Tool]:
 
 def _save(engine, *, keyword_id: str, topic: str, outcome: str, reasons: list[str],
           draft: dict | None = None, copied: float = 0.0, ai=None, actor: str = ACTOR,
-          model_note: str | None = None) -> dict:
+          model_note: str | None = None, tools: list[dict] | None = None) -> dict:
     status = {"publish": "published", "review": "draft", "reject": "rejected"}[outcome]
     now = datetime.now(timezone.utc)
     with Session(engine) as session:
@@ -231,14 +213,20 @@ def _save(engine, *, keyword_id: str, topic: str, outcome: str, reasons: list[st
         if draft:
             post.title = draft["title"].strip()[:200]
             post.summary = (draft.get("summary") or "").strip()
-            post.content = {"intro": draft.get("intro", ""), "points": draft["points"],
-                            "takeaway": draft.get("takeaway", ""), "faq": draft.get("faq") or []}
+            post.content = seo_content(draft)
             post.tool_slugs = draft.get("tools_to_try") or []
             if status != "rejected":
                 post.slug = unique_slug(session, post.title)
+        seo = None
+        if draft and tools is not None and status != "rejected":
+            seo = auto_seo(topic=topic, title=post.title, summary=post.summary or "", content=post.content,
+                           suggestions=draft, tools=tools, tool_count=len(post.tool_slugs),
+                           taken=taken_keyphrases(session))
+            apply_seo(post, session, seo)
         post.decision = {"outcome": outcome, "reasons": reasons, "automatic": ai is not None,
                          "copy_ratio": copied, "confidence": (draft or {}).get("confidence"),
-                         "model": ai.model if ai else model_note, "decided_at": now.isoformat()}
+                         "model": ai.model if ai else model_note, "decided_at": now.isoformat(),
+                         **({"seo": seo.notes} if seo else {})}
         if status == "published":
             post.published_at = now
         session.add(post)
@@ -277,8 +265,9 @@ async def write_guide(keyword_id: str | None = None, *, force: bool = False) -> 
         ai.listing.model_dump(), topic=topic, tool_texts=briefs, recent_titles=recent_titles,
         auto_publish=bool(settings["blog_auto_publish"]),
     )
+    used = [{"slug": t.slug, "name": t.name} for t in tools if t.slug in clean["tools_to_try"]]
     return await run_db(_save, engine, keyword_id=kid, topic=topic, outcome=outcome, reasons=reasons,
-                        draft=clean, copied=copied, ai=ai)
+                        draft=clean, copied=copied, ai=ai, tools=used)
 
 
 LOCK_KEY = "lock:blog:guide"

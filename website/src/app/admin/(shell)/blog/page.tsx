@@ -231,6 +231,13 @@ export default function BlogAdminPage({ searchParams }: PageProps<"/admin/blog">
           guide.
         </p>
         <p>
+          <strong>Automatic SEO:</strong> every new post (news and guides) arrives with its SEO already done: a focus
+          keyword that appears in the title and introduction (one no other post uses, where possible), an SEO title
+          that fits Google (60 characters with the site name), a 120–160 character meta description, a short web
+          address with the keyword, related keywords, tags, and links to our own tool and category pages. You can change
+          any of it. For older posts, open the post and press <strong>Run Auto SEO</strong> in the SEO panel.
+        </p>
+        <p>
           It uses the same free AI allowance as the tool listings. &quot;Write now&quot; works even when the robot is
           off or today&apos;s posts are done, and the post appears below within a minute or two.
         </p>

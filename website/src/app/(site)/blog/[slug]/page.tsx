@@ -5,6 +5,7 @@ import { GuideArticle } from "@/components/guide-article";
 import { NewsArticle } from "@/components/news-article";
 import { getPost, SITE_URL } from "@/lib/api";
 import { authorOf, SITE_NAME } from "@/lib/post-schema";
+import { fitTitle } from "@/lib/seo";
 
 /** Every blog post lives here: news roundups and guides, each with its own layout. */
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
   const socialTitle = post.og_title || title;
   const socialDescription = post.og_description || description;
   return {
-    title,
+    title: fitTitle(title),
     description,
     alternates: { canonical: post.canonical_url || path },
     robots: { index: !post.noindex, follow: !post.nofollow },

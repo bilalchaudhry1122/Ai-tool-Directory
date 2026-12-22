@@ -10,6 +10,21 @@ const nextConfig: NextConfig = {
     // The blog editor uploads pictures (up to 5 MB) through a Server Action.
     serverActions: { bodySizeLimit: "6mb" },
   },
+  // Basic security headers on every page (HTTPS-only HSTS is added by the host).
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
+  poweredByHeader: false,
   // News is part of the Blog now. Old links keep working (the ?keyword= query is carried over).
   async redirects() {
     return [

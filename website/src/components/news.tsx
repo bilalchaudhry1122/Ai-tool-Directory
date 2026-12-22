@@ -25,11 +25,24 @@ const postHref = (p: BlogCard, n?: number) => `/blog/${p.slug}${n ? `#point-${n}
 const headlinesOf = (p: BlogCard) => p.stories?.map((s) => s.heading) ?? p.headlines ?? [];
 
 /** Dark masthead: today's date, the blog's name (or the section's), one line on what it is. */
-export function Masthead({ topic, guides = false, tag }: { topic?: string; guides?: boolean; tag?: string }) {
+export function Masthead({
+  topic,
+  guides = false,
+  tag,
+  placeholder = false,
+}: {
+  topic?: string;
+  guides?: boolean;
+  tag?: string;
+  /** The loading copy: no <h1>, since the real masthead streams into the same HTML. */
+  placeholder?: boolean;
+}) {
+  const H = placeholder ? "p" : "h1";
   return (
     <section className="ink-grid text-ink-text" style={topic ? topicStyle(topic) : undefined}>
       <div className="page-pad mx-auto max-w-7xl pb-8 pt-7 md:pb-10">
-        <p className="flex min-h-5 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-ink-line pb-3 text-xs font-semibold uppercase tracking-[0.14em] text-ink-muted">
+        {/* Room for two rows: the date is filled in by the browser and wraps the line on phones. */}
+        <p className="flex min-h-12 flex-wrap sm:min-h-0 items-center justify-between gap-x-6 gap-y-1 border-b border-ink-line pb-3 text-xs font-semibold uppercase tracking-[0.14em] text-ink-muted">
           <Today />
           <span>Every story linked to its source</span>
         </p>
@@ -39,9 +52,9 @@ export function Masthead({ topic, guides = false, tag }: { topic?: string; guide
               <Link href="/blog" className="hover:text-white">Blog</Link>
               <span aria-hidden> / </span>Tag
             </p>
-            <h1 className="font-display mt-2 break-words text-[clamp(2rem,4.6vw,3.5rem)] font-bold leading-none tracking-tight text-white">
+            <H className="font-display mt-2 break-words text-[clamp(2rem,4.6vw,3.5rem)] font-bold leading-none tracking-tight text-white">
               #{tag}
-            </h1>
+            </H>
             <p className="mt-3 max-w-2xl text-ink-muted">Every post tagged “{tag}”, newest first.</p>
           </>
         ) : topic ? (
@@ -50,10 +63,10 @@ export function Masthead({ topic, guides = false, tag }: { topic?: string; guide
               <Link href="/blog" className="hover:text-white">Blog</Link>
               <span aria-hidden> / </span>Section
             </p>
-            <h1 className="font-display mt-2 flex items-center gap-3 text-[clamp(2rem,4.6vw,3.5rem)] font-bold leading-none tracking-tight text-white">
+            <H className="font-display mt-2 flex items-center gap-3 text-[clamp(2rem,4.6vw,3.5rem)] font-bold leading-none tracking-tight text-white">
               <span className="cat-dot-light h-3 w-3 shrink-0 rounded-full" aria-hidden />
               {topic}
-            </h1>
+            </H>
             <p className="mt-3 max-w-2xl text-ink-muted">Every news roundup and guide about {topic}, newest first.</p>
           </>
         ) : guides ? (
@@ -62,18 +75,18 @@ export function Masthead({ topic, guides = false, tag }: { topic?: string; guide
               <Link href="/blog" className="hover:text-white">Blog</Link>
               <span aria-hidden> / </span>Section
             </p>
-            <h1 className="font-display mt-2 text-[clamp(2rem,4.6vw,3.5rem)] font-bold leading-none tracking-tight text-white">
+            <H className="font-display mt-2 text-[clamp(2rem,4.6vw,3.5rem)] font-bold leading-none tracking-tight text-white">
               Guides
-            </h1>
+            </H>
             <p className="mt-3 max-w-2xl text-ink-muted">
               Plain-language guides that compare tools from our directory by use case and price.
             </p>
           </>
         ) : (
           <>
-            <h1 className="font-display mt-6 text-[clamp(2.2rem,5.4vw,4.25rem)] font-bold leading-none tracking-tight text-white">
+            <H className="font-display mt-6 text-[clamp(2.2rem,5.4vw,4.25rem)] font-bold leading-none tracking-tight text-white">
               AI news &amp; guides
-            </h1>
+            </H>
             <p className="mt-3 max-w-2xl text-ink-muted">
               What changed in AI, by topic, written from the original reporting. Plus guides to choosing tools.
             </p>

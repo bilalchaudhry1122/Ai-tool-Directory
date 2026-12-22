@@ -12,6 +12,7 @@ import { catStyle, getCategory } from "@/lib/categories";
 import { PriceBadge } from "@/components/price-badge";
 import { fmtCount, fmtDay, hostOf, listingPath, priceLabel, TRUST_COPY, TRUST_LABEL } from "@/lib/format";
 import type { ListingKind, RepoFacts, ToolFull } from "@/lib/types";
+import { clip, ldJson, pageMeta } from "@/lib/seo";
 
 /**
  * One listing page, shared by /tools/[slug] (AI tools) and /repos/[slug] (GitHub repos).
@@ -21,16 +22,25 @@ import type { ListingKind, RepoFacts, ToolFull } from "@/lib/types";
 export async function listingMetadata(slug: string): Promise<Metadata> {
   const tool = await getTool(slug).catch(() => null);
   if (!tool) return { title: "Not found", robots: { index: false } };
-  const description = tool.tagline ?? tool.description.slice(0, 155);
-  const path = listingPath(tool);
-  return {
+  return pageMeta({
     title: tool.kind === "repo"
       ? `${tool.repo?.full_name ?? tool.name}: AI GitHub repository`
       : `${tool.name}: features, pricing and alternatives`,
-    description,
-    alternates: { canonical: path },
-    openGraph: { title: tool.name, description, type: "website", url: `${SITE_URL}${path}` },
-  };
+    description: listingDescription(tool),
+    path: listingPath(tool),
+    ownImage: true,
+  });
+}
+
+/**
+ * The search-result snippet: the one-line tagline is often too short (under 70 characters),
+ * so the start of the description follows it, cut at a word.
+ */
+function listingDescription(t: ToolFull): string {
+  const tagline = t.tagline?.trim().replace(/[.!]?$/, ".") ?? "";
+  if (tagline.length >= 110) return clip(tagline);
+  const body = t.description.replace(/\s+/g, " ").trim();
+  return clip(tagline && !body.startsWith(t.tagline ?? "") ? `${tagline} ${body}` : body || tagline);
 }
 
 export function ListingDetailPage({ params, expect }: { params: Promise<{ slug: string }>; expect: ListingKind }) {
@@ -65,32 +75,45 @@ function Takeaway({ label, children, className = "" }: { label: string; children
   );
 }
 
+/** The listing for search engines, plus the breadcrumb trail shown above it. */
 function jsonLd(t: ToolFull) {
-  if (t.kind === "repo") {
-    return JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "SoftwareSourceCode",
-      name: t.name,
-      description: t.tagline ?? t.description,
-      codeRepository: t.website_url,
-      ...(t.repo?.language ? { programmingLanguage: t.repo.language } : {}),
-      ...(t.repo?.license ? { license: `https://spdx.org/licenses/${t.repo.license}` } : {}),
-    }).replace(/</g, "\\u003c");
-  }
-  const data = {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: t.name,
-    description: t.tagline ?? t.description,
-    url: t.website_url,
-    ...(t.logo_url ? { image: t.logo_url } : {}),
-    applicationCategory: getCategory(t.category)?.name ?? "AI tool",
-    operatingSystem: "Web",
-    ...(t.price_type === "free" || t.price_type === "open-source"
-      ? { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }
-      : {}),
+  const page = `${SITE_URL}${listingPath(t)}`;
+  const category = getCategory(t.category);
+  const isRepo = t.kind === "repo";
+  const crumbs = [
+    { name: isRepo ? "GitHub repos" : "All tools", url: `${SITE_URL}${isRepo ? "/repos" : "/tools"}` },
+    ...(category && !isRepo ? [{ name: category.name, url: `${SITE_URL}/categories/${category.slug}` }] : []),
+    { name: t.name, url: page },
+  ];
+  const breadcrumb = {
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: c.url })),
   };
-  return JSON.stringify(data).replace(/</g, "\\u003c");
+  const item = isRepo
+    ? {
+        "@type": "SoftwareSourceCode",
+        name: t.name,
+        description: t.tagline ?? t.description,
+        codeRepository: t.website_url,
+        mainEntityOfPage: page,
+        ...(t.repo?.language ? { programmingLanguage: t.repo.language } : {}),
+        ...(t.repo?.license ? { license: `https://spdx.org/licenses/${t.repo.license}` } : {}),
+      }
+    : {
+        "@type": "SoftwareApplication",
+        name: t.name,
+        description: t.tagline ?? t.description,
+        url: t.website_url,
+        mainEntityOfPage: page,
+        ...(t.logo_url ? { image: t.logo_url } : {}),
+        applicationCategory: category?.name ?? "AI tool",
+        operatingSystem: "Web",
+        // Only prices we know: free and open-source tools cost nothing, freemium ones have a free plan.
+        ...(t.price_type === "free" || t.price_type === "open-source" || t.price_type === "freemium"
+          ? { offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }
+          : {}),
+      };
+  return ldJson({ "@context": "https://schema.org", "@graph": [item, breadcrumb] });
 }
 
 /** Stars, forks, language, licence and dates from GitHub. */

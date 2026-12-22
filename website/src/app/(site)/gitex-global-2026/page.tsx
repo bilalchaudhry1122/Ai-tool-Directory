@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { GitexDirectory } from "@/components/gitex-directory";
 import type { GitexCompany } from "@/lib/gitex";
 import { PageBand } from "@/components/page-band";
+import { pageMeta } from "@/lib/seo";
 import data from "@/data/gitex-global-2026.json";
 
 /*
@@ -11,11 +12,11 @@ import data from "@/data/gitex-global-2026.json";
 
 const { counts } = data;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "GITEX Global 2026: AI and automation companies",
-  description: `${counts.companies} AI and automation companies on the GITEX Global 2026 exhibitor list, from ${counts.countries} countries. Search by name, country or field and find each company's stand and website.`,
-  alternates: { canonical: "/gitex-global-2026" },
-};
+  description: `${counts.companies} AI and automation companies exhibiting at GITEX Global 2026, from ${counts.countries} countries. Search by name, country or field.`,
+  path: "/gitex-global-2026",
+});
 
 export default function GitexPage() {
   const companies: GitexCompany[] = data.companies;

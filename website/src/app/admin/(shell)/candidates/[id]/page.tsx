@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ApproveForm } from "@/components/admin/forms";
+import { ApproveForm, DraftButton } from "@/components/admin/forms";
 import {
   DecisionBox,
   btnPrimary,
@@ -33,6 +33,10 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     safe_browsing: "Google dangerous-site list",
   };
   const open = !c.tool_id && c.status !== "rejected";
+  const draft = c.decision?.draft;
+  const draftError = c.decision?.draft_error;
+  // The pipeline skipped it: the page is built by JavaScript, so the full AI writer saw almost no text.
+  const unreadable = (c.decision?.reasons ?? []).some((r) => r.startsWith("Website could not be read"));
 
   return (
     <>
@@ -100,7 +104,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           ) : c.status !== "rejected" ? (
             <form action={generateListing.bind(null, id)}>
               <button type="submit" className={btnSecondary}>
-                Write listing with AI now
+                {unreadable ? "Try reading the website again" : "Write listing with AI now"}
               </button>
             </form>
           ) : null}
@@ -160,8 +164,42 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_20rem]">
           <section aria-labelledby="approve">
             <h2 id="approve" className="font-display mb-1 text-lg font-semibold">Or write the listing yourself</h2>
-            <p className="mb-3 text-sm text-muted">Fill this in to publish without the AI.</p>
-            <ApproveForm id={id} name={c.name} />
+            {draft ? (
+              <div className="mb-4 border-l-2 border-signal bg-surface px-4 py-3 text-sm">
+                <p className="font-medium">Filled in by the AI. Check every field before publishing.</p>
+                <p className="mt-1 text-muted">
+                  The website could not be read in full, so the AI wrote this from its{" "}
+                  {draft.from.length ? draft.from.join(", ").replace(/, ([^,]*)$/, " and $1") : "name"}.
+                  Open the site and fix anything that is wrong. Nothing is published until you press the button.
+                </p>
+                {!draft.is_ai_tool ? (
+                  <p className="mt-2 font-medium text-[#b45309]">The AI thinks this may not be an AI tool. Consider rejecting it.</p>
+                ) : null}
+                {draft.copy_ratio > 0.5 ? (
+                  <p className="mt-2 font-medium text-[#b45309]">
+                    The description repeats a lot of the site&apos;s own wording. Rewrite it in your own words.
+                  </p>
+                ) : null}
+                <p className="mt-2 text-xs text-muted tabular-nums">
+                  AI confidence {Math.round(draft.confidence * 100)}% · copied {Math.round(draft.copy_ratio * 100)}% · model{" "}
+                  {draft.model ?? "none"} · {fmtDate(draft.made_at)}
+                </p>
+              </div>
+            ) : (
+              <p className="mb-3 text-sm text-muted">
+                Fill this in to publish. The AI fills it in for queued tools automatically, a few each hour, or press the
+                button to do it now.
+              </p>
+            )}
+            {draftError && !draft ? (
+              <p className="mb-3 text-sm text-muted">
+                Last try ({fmtDate(draftError.at)}): {draftError.reason}.
+              </p>
+            ) : null}
+            <div className="mb-5">
+              <DraftButton id={id} again={!!draft} />
+            </div>
+            <ApproveForm key={draft?.made_at ?? "empty"} id={id} name={c.name} draft={draft} />
           </section>
           <section aria-labelledby="reject">
             <h2 id="reject" className="font-display mb-3 text-lg font-semibold">Reject</h2>

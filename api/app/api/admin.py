@@ -25,6 +25,7 @@ from app.db.session import get_session
 from app.services import settings_store
 from app.services.activity import log_activity
 from app.services.publishing import PublishError, create_tool_from_candidate
+from app.services.review_draft import draft_candidate
 from app.services.trust import check_url, run_trust_checks
 from app.sources.directory import SOURCE_TYPE as DIRECTORY_TYPE, directory_progress, poll_directory
 from app.sources.url_normalize import normalize_website_url
@@ -100,12 +101,9 @@ def overview(session: Session = Depends(get_session)) -> dict:
     trust_expr = func.coalesce(Candidate.trust_status, literal_column("'unchecked'"))
     by_trust = dict(session.query(trust_expr, func.count()).group_by(trust_expr).all())
     tools = dict(session.query(Tool.status, func.count()).group_by(Tool.status).all())
-    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    cost_today = (
-        session.query(func.coalesce(func.sum(AiCall.cost_usd), 0))
-        .filter(AiCall.created_at >= today)
-        .scalar()
-    )
+    from app.services.llm import spent_today_and_month
+
+    cost_today, cost_month = spent_today_and_month(session)
     pipe_expr = func.coalesce(Candidate.pipeline_status, literal_column("'waiting'"))
     by_pipeline = dict(session.query(pipe_expr, func.count()).group_by(pipe_expr).all())
     return {
@@ -114,7 +112,8 @@ def overview(session: Session = Depends(get_session)) -> dict:
         "candidates_by_trust": by_trust,
         "tools_by_status": tools,
         "needs_review": by_status.get("needs_review", 0),
-        "ai_cost_today_usd": float(cost_today or 0),
+        "ai_cost_today_usd": cost_today,
+        "ai_cost_month_usd": cost_month,
         "settings": settings_store.get_all(session),
     }
 
@@ -159,6 +158,21 @@ class ApproveIn(BaseModel):
     description: str = Field(min_length=20, max_length=2000)
     price_type: str = "unknown"
     tags: list[str] = Field(default_factory=list, max_length=10)
+    tagline: str = Field(default="", max_length=200)
+
+
+@router.post("/candidates/{candidate_id}/draft")
+async def draft_listing(candidate_id: str, actor: str = Depends(require_admin)) -> dict:
+    """Fill in the "write the listing yourself" form with the free AI, from the website's title and
+    search description and the post where we found the tool. Publishes nothing."""
+    try:
+        uuid.UUID(candidate_id)
+    except ValueError as exc:
+        raise HTTPException(404, "Not found") from exc
+    res = await draft_candidate(candidate_id)
+    if res["status"] == "not_found":
+        raise HTTPException(404, "Not found")
+    return res
 
 
 @router.post("/candidates/{candidate_id}/approve")
@@ -179,6 +193,8 @@ def approve_candidate(
             price_type=body.price_type,
             tags=body.tags,
         )
+        if body.tagline.strip():
+            tool.tagline = " ".join(body.tagline.split())
     except PublishError as exc:
         raise HTTPException(422, str(exc)) from exc
     log_activity(session, actor=actor, action="candidate.approve",
@@ -500,7 +516,35 @@ def costs(days: int = Query(default=30, ge=1, le=90), session: Session = Depends
     )
     items = [{"date": d.isoformat(), "provider": p, "calls": n, "cost_usd": float(c),
               "input_tokens": int(i), "output_tokens": int(o)} for d, p, n, c, i, o in daily]
-    return {"days": days, "total_usd": round(sum(i["cost_usd"] for i in items), 6), "items": items}
+
+    from app.core.config import get_settings
+    from app.services.llm import ai_budget, spent_today_and_month
+
+    month_start = datetime.now(timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    by_task = (
+        session.query(AiCall.task, func.count(), func.coalesce(func.sum(AiCall.cost_usd), 0))
+        .filter(AiCall.created_at >= month_start)
+        .group_by(AiCall.task)
+        .order_by(func.sum(AiCall.cost_usd).desc())
+        .all()
+    )
+    settings = settings_store.get_all(session)
+    today, month = spent_today_and_month(session)
+    s = get_settings()
+    return {
+        "days": days, "total_usd": round(sum(i["cost_usd"] for i in items), 6), "items": items,
+        "budget": {
+            "today_usd": today, "month_usd": month,
+            "daily_cap_usd": float(settings["daily_ai_cap_usd"]),
+            "monthly_cap_usd": float(settings["monthly_ai_cap_usd"]),
+            "blog_reserve_usd": float(settings["blog_ai_reserve_usd"]),
+            "listings_status": ai_budget(session, settings).status,
+            "blog_status": ai_budget(session, settings, blog=True).status,
+            "prices": {"input_per_m": s.ai_price_input_per_m, "output_per_m": s.ai_price_output_per_m,
+                       "embed_per_m": s.ai_price_embed_per_m, "model": s.ai_model_primary},
+        },
+        "month_by_task": [{"task": t, "calls": n, "cost_usd": float(c)} for t, n, c in by_task],
+    }
 
 
 @router.get("/settings")

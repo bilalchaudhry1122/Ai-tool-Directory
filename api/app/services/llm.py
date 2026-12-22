@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
-from sqlalchemy import func
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -102,6 +102,59 @@ def spent_today(session: Session) -> float:
         .scalar()
     )
     return float(total or 0)
+
+
+def spent_today_and_month(session: Session) -> tuple[float, float]:
+    """Estimated AI spend (USD) today and this calendar month, UTC, in one query."""
+    now = datetime.now(timezone.utc)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month = today.replace(day=1)
+    day_sum, month_sum = (
+        session.query(
+            func.coalesce(func.sum(case((AiCall.created_at >= today, AiCall.cost_usd), else_=0)), 0),
+            func.coalesce(func.sum(AiCall.cost_usd), 0),
+        )
+        .filter(AiCall.created_at >= month)
+        .one()
+    )
+    return float(day_sum or 0), float(month_sum or 0)
+
+
+@dataclass
+class Budget:
+    """What the AI may still spend now. `status` is None when there is room."""
+
+    left_usd: float
+    status: str | None = None  # "daily_cap_reached" | "monthly_cap_reached"
+    reason: str = ""
+
+
+def ai_budget(session: Session, settings: dict, *, blog: bool = False) -> Budget:
+    """Every AI job asks this before calling a model.
+
+    Two caps from Settings: per day and per calendar month. Jobs other than the blog (tool
+    listings, review drafts, the duplicate check) stop early, leaving `blog_ai_reserve_usd` of the
+    month (and a 30th of it each day) for blog posts and guides, so a busy listing day cannot
+    use up the blog's share."""
+    reserve = 0.0 if blog else max(0.0, float(settings.get("blog_ai_reserve_usd", 0) or 0))
+    today, month = spent_today_and_month(session)
+    month_left = float(settings.get("monthly_ai_cap_usd", 10.0)) - month - reserve
+    day_left = float(settings["daily_ai_cap_usd"]) - today - reserve / 30
+    kept = "" if blog or not reserve else " (the rest is kept for blog posts)"
+    if month_left <= 0:
+        return Budget(month_left, "monthly_cap_reached", f"This month's AI budget is used up{kept}")
+    if day_left <= 0:
+        return Budget(day_left, "daily_cap_reached", f"Today's AI budget is used up{kept}")
+    return Budget(min(day_left, month_left))
+
+
+def log_embedding_call(session: Session, texts: list[str], *, provider: str, model: str) -> None:
+    """Record a duplicate-check embedding batch. The API gives no token count, so it is
+    estimated from the text (about 4 characters per token)."""
+    tokens = sum(len(t) for t in texts) // 4 + len(texts)
+    cost = round(tokens * get_settings().ai_price_embed_per_m / 1e6, 6)
+    session.add(AiCall(task="embedding", model=model, provider=provider, input_tokens=tokens,
+                       output_tokens=0, cost_usd=Decimal(str(cost)), candidate_id=None))
 
 
 class QuotaExhausted(RuntimeError):
@@ -339,22 +392,77 @@ def log_ai_call(session: Session, result: LlmResult, *, candidate_id: uuid.UUID 
 
 # ---- blog posts (news roundups) ----------------------------------------------------------
 
+# What every blog draft also suggests for search engines. services/blog_seo.py checks each
+# suggestion against the editor's SEO checklist and builds its own when one does not fit.
+SEO_DEFAULTS: dict = {"focus_keyphrase": "", "seo_title": "", "meta_description": "",
+                      "related_keywords": [], "tags": []}
+KEYPHRASE_FIELD = ("The 2-4 word phrase people would type into Google to find this post, built on the "
+                   "keyword (it may be the keyword itself). Use it word for word in the title, in the "
+                   "first sentence of the intro, in at least one heading, and 3-6 times in total")
+SEO_TITLE_FIELD = "Title for Google: 4-6 words, at most 38 characters, starting with the focus keyphrase"
+META_FIELD = ("Text shown under the title in Google: one or two plain sentences, 130-155 characters, "
+              "that include the focus keyphrase")
+RELATED_FIELD = "2-4 other phrases people search for on this topic, each used word for word in the text"
+TAGS_FIELD = "3-6 short lowercase topic tags, e.g. 'video editing', 'open source'"
+
+SEO_RULES = """
+SEO (the post should be found in Google):
+- Choose focus_keyphrase first, then use it word for word in the title, in the first sentence of
+  the intro, in at least one section heading, and 3-6 times across the whole post. Do not stuff it.
+- seo_title: 4-6 words (at most 38 characters) starting with the focus keyphrase.
+- meta_description: 130-155 characters, a plain sentence with the focus keyphrase.
+- Work each related keyword into the text once, naturally.
+- Length: 650-900 words in total, so the post is useful on its own.
+Readability: short sentences (most under 20 words), active voice ("the tool creates", not "is
+created"), everyday words, and link ideas with words like "however", "for example", "because",
+"also", "so"."""
+
+
+def _unwrap(data):
+    """Some free models echo the schema's shape: {"properties": {...the answer...}}."""
+    if isinstance(data, dict) and set(data) == {"properties"} and isinstance(data["properties"], dict):
+        return dict(data["properties"])
+    return data
+
+
+def _fill_seo(data):
+    """A model that leaves out the SEO suggestions still gives a usable draft (rules fill them in).
+    A question it left without an answer is dropped instead of failing the whole post."""
+    data = _unwrap(data)
+    if isinstance(data, dict) and isinstance(data.get("faq"), list):
+        data["faq"] = [q for q in data["faq"] if isinstance(q, dict) and q.get("question") and q.get("answer")]
+    if isinstance(data, dict):
+        for key, empty in SEO_DEFAULTS.items():
+            if data.get(key) is None:
+                data[key] = type(empty)()
+    return data
+
+
 class BlogPoint(BaseModel):
     heading: str = Field(description="3-9 word heading for this piece of news")
-    body: str = Field(description="60-120 words in your own words: what happened and why it matters")
+    body: str = Field(description="90-150 words in your own words: what happened and why it matters")
     sources: list[int] = Field(description="Numbers of the sources this point is based on, e.g. [2] or [1, 4]")
 
 
 class BlogDraft(BaseModel):
     on_topic: bool = Field(description="True if enough of the sources are really about the keyword")
     confidence: float = Field(description="0.0-1.0: how well the sources support a useful roundup")
+    focus_keyphrase: str = Field(description=KEYPHRASE_FIELD)
     title: str = Field(description="Specific headline, max 90 characters, no clickbait, no year in brackets")
     summary: str = Field(description="1-2 sentences, max 200 characters, for search results and cards")
-    intro: str = Field(description="50-90 words setting the scene for this week's news on the keyword")
-    points: list[BlogPoint] = Field(description="3-6 news points, most important first; skip off-topic sources")
-    takeaway: str = Field(description="40-80 words: what this means for people choosing AI tools")
+    intro: str = Field(description="60-100 words setting the scene for this week's news on the keyword")
+    points: list[BlogPoint] = Field(description="3-6 news points (4 or more when the sources allow), "
+                                                "most important first; skip off-topic sources")
+    takeaway: str = Field(description="50-90 words: what this means for people choosing AI tools")
     tools_to_try: list[str] = Field(description="0-4 slugs copied exactly from the TOOLS list, only if relevant")
-    faq: list[QA] = Field(description="2-3 questions a reader would ask, answered only from the sources")
+    faq: list[QA] = Field(description="2-3 questions a reader would ask, each answered in 40-70 words "
+                                      "only from the sources")
+    seo_title: str = Field(description=SEO_TITLE_FIELD)
+    meta_description: str = Field(description=META_FIELD)
+    related_keywords: list[str] = Field(description=RELATED_FIELD)
+    tags: list[str] = Field(description=TAGS_FIELD)
+
+    _fill = model_validator(mode="before")(_fill_seo)
 
 
 BLOG_SYSTEM = """You write short weekly news roundups for an AI tools directory blog.
@@ -367,20 +475,20 @@ Rules:
   No quotes from the sources.
 - Do not write web addresses in the text; links are added from the source numbers.
 - Neutral, plain English. No hype words ("revolutionary", "game-changing", "groundbreaking").
-- tools_to_try: only slugs from the TOOLS list, never others."""
+- tools_to_try: only slugs from the TOOLS list, never others.""" + SEO_RULES
 
 
 @traceable(name="generate_post", run_type="llm")
 def generate_post(prompt: str) -> LlmResult:
     """A blog news roundup (same free providers and pause rules as listings)."""
-    return _generate(prompt, BlogDraft, BLOG_SYSTEM, 4096)
+    return _generate(prompt, BlogDraft, BLOG_SYSTEM, 6144)
 
 
 # ---- blog guides (written from our own listings) ----------------------------------------
 
 class GuideSection(BaseModel):
     heading: str = Field(description="3-9 word heading, e.g. a use case or a type of tool")
-    body: str = Field(description="70-140 words in your own words: who this suits, what to compare, "
+    body: str = Field(description="90-160 words in your own words: who this suits, what to compare, "
                                   "and which listed tools fit, using only facts from the TOOLS data")
     tools: list[str] = Field(description="1-3 slugs copied exactly from the TOOLS list that this section is about")
 
@@ -388,12 +496,20 @@ class GuideSection(BaseModel):
 class GuideDraft(BaseModel):
     on_topic: bool = Field(description="True if enough of the TOOLS really fit the topic")
     confidence: float = Field(description="0.0-1.0: how well the TOOLS data supports a useful guide")
+    focus_keyphrase: str = Field(description=KEYPHRASE_FIELD)
     title: str = Field(description="Clear, specific title, max 90 characters, no clickbait, no year in brackets")
     summary: str = Field(description="1-2 sentences, max 200 characters, for search results and cards")
-    intro: str = Field(description="50-90 words: who this guide is for and what it helps them decide")
+    intro: str = Field(description="60-100 words: who this guide is for and what it helps them decide")
     points: list[GuideSection] = Field(description="3-6 sections, most useful first")
-    takeaway: str = Field(description="40-80 words: how to choose, as practical advice")
-    faq: list[QA] = Field(description="2-3 questions a reader would ask, answered only from the TOOLS data")
+    takeaway: str = Field(description="50-90 words: how to choose, as practical advice")
+    faq: list[QA] = Field(description="2-3 questions a reader would ask, each answered in 40-70 words "
+                                      "only from the TOOLS data")
+    seo_title: str = Field(description=SEO_TITLE_FIELD)
+    meta_description: str = Field(description=META_FIELD)
+    related_keywords: list[str] = Field(description=RELATED_FIELD)
+    tags: list[str] = Field(description=TAGS_FIELD)
+
+    _fill = model_validator(mode="before")(_fill_seo)
 
 
 GUIDE_SYSTEM = """You write practical buyer's guides for an AI tools directory.
@@ -404,10 +520,76 @@ Rules:
 - Mention tools by name in the text, and list the slugs of the tools each section covers.
 - Write ORIGINAL sentences. Never copy more than 6 consecutive words from the TOOLS data.
 - Do not write web addresses. Neutral, plain English for non-experts.
-  No hype words ("revolutionary", "game-changing", "best-in-class")."""
+  No hype words ("revolutionary", "game-changing", "best-in-class").""" + SEO_RULES
 
 
 @traceable(name="generate_guide", run_type="llm")
 def generate_guide(prompt: str) -> LlmResult:
     """A blog guide built from our own listings (same free providers and pause rules)."""
-    return _generate(prompt, GuideDraft, GUIDE_SYSTEM, 4096)
+    return _generate(prompt, GuideDraft, GUIDE_SYSTEM, 6144)
+
+
+# ---- SEO fields for a post that already exists (the editor's "Auto SEO" button) ------------
+
+class SeoSuggestion(BaseModel):
+    focus_keyphrase: str = Field(description="The 2-4 word phrase people would type into Google to find "
+                                             "this post. It must already appear word for word in the "
+                                             "post's title or intro")
+    seo_title: str = Field(description=SEO_TITLE_FIELD)
+    meta_description: str = Field(description=META_FIELD)
+    related_keywords: list[str] = Field(description="2-4 other search phrases on this topic that the "
+                                                    "post already uses word for word")
+    tags: list[str] = Field(description=TAGS_FIELD)
+
+    # Here the SEO fields are the whole answer: a reply without them fails, so the next free model is tried.
+    _unwrap = model_validator(mode="before")(_unwrap)
+
+
+SEO_SYSTEM = """You are an SEO editor for an AI tools directory blog. You get one finished post.
+Suggest its search fields. Rules:
+- Describe only what the post says. Never add facts, numbers, names or claims.
+- No hype words, no clickbait, no year in brackets, no web addresses.
+- Prefer phrases that already appear in the post's title and intro."""
+
+
+@traceable(name="generate_seo", run_type="llm")
+def generate_seo(prompt: str) -> LlmResult:
+    """SEO fields for an existing post (same free providers and pause rules)."""
+    return _generate(prompt, SeoSuggestion, SEO_SYSTEM, 1024)
+
+
+# ---- a draft listing for a tool in the review queue whose website could not be read -------
+# (pages built by JavaScript show our reader almost no text; their title and search
+# description usually still say what the tool is)
+
+class ReviewDraft(BaseModel):
+    is_ai_tool: bool = Field(description="True if the facts show the product's core value uses AI/ML")
+    confidence: float = Field(description="0.0-1.0: how well the few facts support this draft")
+    name: str = Field(description="Clean product name only, e.g. 'Curio' (no 'Show HN:', no slogan)")
+    tagline: str = Field(description="Max 90 characters, plain and specific, from the facts only")
+    category: str = Field(description="Exactly one of: " + ", ".join(CATEGORY_SLUGS))
+    price_type: str = Field(description="Exactly one of: " + ", ".join(PRICE_TYPES)
+                            + ". 'unknown' unless the facts state the price model")
+    description: str = Field(description="40-100 words, original wording, ONLY what the facts say")
+    tags: list[str] = Field(description="3-6 short lowercase tags")
+
+    _unwrap = model_validator(mode="before")(_unwrap)
+
+
+DRAFT_SYSTEM = f"""You draft listings for an AI tools directory. Only a few facts about the tool are
+available: its page title, the description its website gives search engines, and sometimes the
+post where we found it. A person will check the draft before anything is published.
+Rules:
+- Use ONLY these facts. Never invent features, prices, numbers, customers or integrations.
+  If the facts are thin, write a short description and a low confidence.
+- Write ORIGINAL sentences. Never copy more than 6 consecutive words from the facts.
+- Neutral tone. No hype words ("revolutionary", "game-changing", "cutting-edge").
+- category must be one of: {", ".join(CATEGORY_SLUGS)} (prefer a specific one over "other").
+- price_type: "unknown" unless the facts say free, freemium, paid or open source.
+- English only."""
+
+
+@traceable(name="generate_review_draft", run_type="llm")
+def generate_review_draft(prompt: str) -> LlmResult:
+    """A short draft listing from the few facts we have (see `ReviewDraft`)."""
+    return _generate(prompt, ReviewDraft, DRAFT_SYSTEM, 1024)

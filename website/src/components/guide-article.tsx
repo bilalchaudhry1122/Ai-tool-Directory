@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { BlogList, TopicChip } from "@/components/blog-card";
+import { BlogList, TopicChip, UpNext } from "@/components/blog-card";
+import { ReadingBar, SideToc } from "@/components/reading-aids";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icons";
 import { PostVisual } from "@/components/post-cover";
 import { EditedNote, PostTags } from "@/components/post-tags";
@@ -55,7 +56,7 @@ export function GuideArticle({ post }: { post: BlogPost }) {
   return (
     <div style={topicStyle(post.keyword)}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(post) }} />
-      <div className="read-progress" aria-hidden />
+      <ReadingBar title={post.title} minutes={post.reading_minutes} items={contents} articleId="article-body" />
 
       <header className="ink-grid border-b border-ink-line text-ink-text">
         <div className="page-pad mx-auto max-w-[66rem] pb-24 pt-10 md:pb-36 md:pt-14">
@@ -105,11 +106,11 @@ export function GuideArticle({ post }: { post: BlogPost }) {
           />
         </div>
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-10">
-          <article className="card min-w-0 p-6 md:p-10">
+          <article id="article-body" className="card min-w-0 p-6 md:p-10">
             <RichText media={post.media} base={1} text={c.intro} className="text-lg leading-relaxed text-foreground md:text-[1.1875rem]" />
 
             {post.tools.length ? (
-              <section id="at-a-glance" aria-labelledby="glance-h" className="mt-8 scroll-mt-24">
+              <section id="at-a-glance" aria-labelledby="glance-h" className="mt-8 scroll-mt-32">
                 <h2 id="glance-h" className="font-display text-lg font-semibold">At a glance</h2>
                 <div className="mt-3 overflow-x-auto rounded-xl border border-border">
                   <table className="w-full min-w-[30rem] text-left text-sm">
@@ -140,7 +141,7 @@ export function GuideArticle({ post }: { post: BlogPost }) {
               {c.points.map((pt, i) => {
                 const mentioned = (pt.tools ?? []).map((s) => tools.get(s)).filter((t): t is ToolCard => Boolean(t));
                 return (
-                  <section key={i} id={`point-${i + 1}`} className="mt-10 scroll-mt-24 border-t border-border pt-8">
+                  <section key={i} id={`point-${i + 1}`} className="mt-10 scroll-mt-32 border-t border-border pt-8">
                     <p className="cat-text font-figures text-sm font-bold">{num(i)}</p>
                     <h2 className="font-display mt-1 text-xl font-semibold leading-snug tracking-tight md:text-[1.375rem]">
                       {pt.heading}
@@ -160,7 +161,7 @@ export function GuideArticle({ post }: { post: BlogPost }) {
               {c.takeaway ? (
                 <section
                   id="takeaway"
-                  className="mt-10 scroll-mt-24 rounded-xl border-l-4 border-(--cat) bg-[color-mix(in_srgb,var(--cat)_7%,white)] p-5 md:p-6"
+                  className="mt-10 scroll-mt-32 rounded-xl border-l-4 border-(--cat) bg-[color-mix(in_srgb,var(--cat)_7%,white)] p-5 md:p-6"
                 >
                   <h2 className="font-display text-lg font-semibold">How to choose</h2>
                   <RichText media={post.media} text={c.takeaway} className="mt-2 text-foreground/90" />
@@ -168,7 +169,7 @@ export function GuideArticle({ post }: { post: BlogPost }) {
               ) : null}
 
               {c.faq.length ? (
-                <section id="faq" className="mt-10 scroll-mt-24">
+                <section id="faq" className="mt-10 scroll-mt-32">
                   <h2 className="font-display text-xl font-semibold tracking-tight">Questions and answers</h2>
                   <div className="mt-3 divide-y divide-border border-y border-border">
                     {c.faq.map((q) => (
@@ -190,22 +191,7 @@ export function GuideArticle({ post }: { post: BlogPost }) {
           </article>
 
           <aside className="grid content-start gap-4 lg:sticky lg:top-24 lg:self-start">
-            <nav aria-labelledby="toc" className="card hidden p-5 lg:block">
-              <p id="toc" className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">In this guide</p>
-              <ol className="mt-3 grid gap-1 text-sm">
-                {contents.map((item) => (
-                  <li key={item.id}>
-                    <a
-                      href={`#${item.id}`}
-                      className="flex gap-2.5 rounded-lg px-2 py-1.5 leading-snug text-foreground transition-colors duration-200 hover:bg-background hover:text-(--cat)"
-                    >
-                      <span className="cat-text font-figures w-5 shrink-0 font-semibold">{item.n}</span>
-                      <span>{item.label}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </nav>
+            <SideToc items={contents} title="In this guide" />
             <div className="card p-5 text-sm">
               <p className="font-medium">How this guide was made</p>
               <p className="mt-2 leading-relaxed text-muted">
@@ -221,10 +207,12 @@ export function GuideArticle({ post }: { post: BlogPost }) {
           </aside>
         </div>
 
-        {post.more.length ? (
+        {post.more.length ? <UpNext post={post.more[0]} /> : null}
+
+        {post.more.length > 1 ? (
           <section className="mt-14" aria-labelledby="more">
             <h2 id="more" className="font-display mb-4 text-2xl font-semibold tracking-tight">More from the blog</h2>
-            <BlogList posts={post.more} cols="md:grid-cols-2 lg:grid-cols-3" />
+            <BlogList posts={post.more.slice(1)} cols="md:grid-cols-2 lg:grid-cols-3" />
           </section>
         ) : null}
       </div>

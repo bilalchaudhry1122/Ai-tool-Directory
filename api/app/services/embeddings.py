@@ -23,6 +23,12 @@ GEMINI_EMBED_MODEL = "gemini-embedding-001"
 
 
 _gemini_paused_until = 0.0  # monotonic time; set when the free daily allowance is used up
+_last_used: tuple[str, str] = ("gemini", GEMINI_EMBED_MODEL)  # (provider, model) of the last batch
+
+
+def last_used() -> tuple[str, str]:
+    """Provider and model that made the most recent embeddings, for the cost record."""
+    return _last_used
 
 
 class EmbeddingsPaused(RuntimeError):
@@ -50,14 +56,16 @@ def _quota_wait_seconds(exc: Exception) -> float | None:
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
     """Return one embedding vector per input text (dim = EMBEDDING_DIMENSIONS)."""
-    global _gemini_paused_until
+    global _gemini_paused_until, _last_used
     cleaned = [(t or "").strip() or " " for t in texts]
     if not cleaned:
         return []
 
     if _paid_allowed():
         try:
-            return embed_texts_openrouter(cleaned)
+            vectors = embed_texts_openrouter(cleaned)
+            _last_used = ("openrouter", get_settings().openrouter_embedding_model)
+            return vectors
         except Exception:
             logger.exception("OpenRouter embeddings failed; falling back to Gemini")
 
@@ -66,7 +74,9 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     if time.monotonic() < _gemini_paused_until:
         raise EmbeddingsPaused("Gemini free embeddings allowance used up; paused until reset")
     try:
-        return _embed_texts_gemini(cleaned)
+        vectors = _embed_texts_gemini(cleaned)
+        _last_used = ("gemini", GEMINI_EMBED_MODEL)
+        return vectors
     except Exception as exc:
         wait = _quota_wait_seconds(exc)
         if wait is None:

@@ -12,6 +12,13 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/admin/login", request.url));
   }
   if (hasSession && onLogin) {
+    // The API refused the token (expired or signed out elsewhere): drop the stale cookie and show the
+    // sign-in form. Sending it back to /admin would bounce between the two pages forever.
+    if (request.nextUrl.searchParams.has("expired")) {
+      const res = NextResponse.next();
+      res.cookies.delete(SESSION_COOKIE);
+      return res;
+    }
     return NextResponse.redirect(new URL("/admin", request.url));
   }
   return NextResponse.next();

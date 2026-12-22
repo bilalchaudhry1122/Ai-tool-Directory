@@ -55,8 +55,12 @@ class Settings(BaseSettings):
     # AI listing pipeline (Task C). Prices are ESTIMATES per 1M tokens — set real ones.
     ai_model_primary: str = "gemini-3.5-flash-lite"
     ai_model_fallback: str = "gemini-3.1-flash-lite"
-    ai_price_input_per_m: float = 0.10
-    ai_price_output_per_m: float = 0.40
+    # Gemini 3.5 Flash-Lite paid prices (USD per 1M tokens, Nov 2026). The fallback model is
+    # cheaper, so its calls are slightly over-counted: the cap errs on the safe side.
+    ai_price_input_per_m: float = 0.30
+    ai_price_output_per_m: float = 2.50
+    # gemini-embedding-001 (duplicate check), per 1M input tokens; tokens estimated from text length.
+    ai_price_embed_per_m: float = 0.15
     # Free mode: providers tried in order; when one's free allowance runs out it is paused
     # until its daily reset. OpenRouter ':free' models are never billed.
     ai_provider_order: str = "gemini,openrouter_free"

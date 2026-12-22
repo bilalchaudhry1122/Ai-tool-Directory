@@ -24,9 +24,10 @@ from app.db.models.tool import Tool
 from app.db.session import get_engine, run_db
 from app.services import settings_store
 from app.services.activity import log_activity
+from app.services.blog_seo import SeoResult, auto_seo
 from app.services.decision import copy_ratio
 from app.services.fetcher import fetch_page
-from app.services.llm import QuotaExhausted, all_providers_paused, generate_post, log_ai_call, spent_today
+from app.services.llm import QuotaExhausted, ai_budget, all_providers_paused, generate_post, log_ai_call
 from app.services.news import NewsItem, find_news, keyword_terms
 from app.sources.url_normalize import normalize_website_url
 
@@ -142,8 +143,9 @@ def _prepare(engine, keyword_id: str | None, force: bool):
         settings = settings_store.get_all(session)
         if not settings["blog_enabled"] and not force:
             return ("stop", {"status": "off"})
-        if float(settings["daily_ai_cap_usd"]) - spent_today(session) <= 0:
-            return ("stop", {"status": "daily_cap_reached"})
+        budget = ai_budget(session, settings, blog=True)
+        if budget.status:
+            return ("stop", {"status": budget.status})
         if all_providers_paused():
             return ("stop", {"status": "free_quota_used_up"})
         now = datetime.now(timezone.utc)
@@ -216,6 +218,33 @@ def slug_taken(session: Session, slug: str, *, exclude_id: uuid.UUID | None = No
     return q.first() is not None
 
 
+def taken_keyphrases(session: Session, *, exclude_id: uuid.UUID | None = None) -> set[str]:
+    """Focus keyphrases other posts already aim at (a post without one aims at its topic)."""
+    q = session.query(func.coalesce(BlogPost.focus_keyword, BlogPost.keyword)).filter(
+        BlogPost.status != "rejected", BlogPost.title.isnot(None))
+    if exclude_id is not None:
+        q = q.filter(BlogPost.id != exclude_id)
+    return {k for (k,) in q.all() if k}
+
+
+def seo_content(draft: dict) -> dict:
+    """The parts of a draft that are stored as the post's text."""
+    return {"intro": draft.get("intro", ""), "points": draft["points"],
+            "takeaway": draft.get("takeaway", ""), "faq": draft.get("faq") or []}
+
+
+def apply_seo(post: BlogPost, session: Session, seo: SeoResult) -> None:
+    """Store the automatic SEO fields on a new robot post (the admin can change any of them)."""
+    post.content = seo.content
+    post.focus_keyword = seo.focus_keyword[:80] or post.focus_keyword
+    post.seo_title = seo.seo_title[:120] or None
+    post.meta_description = seo.meta_description[:320] or None
+    post.related_keywords = seo.related_keywords
+    post.tags = seo.tags
+    if post.status != "rejected":
+        post.slug = unique_slug(session, seo.slug)
+
+
 def unique_slug(session: Session, title: str) -> str:
     base = slugify(title)
     slug, n = base, 2
@@ -226,7 +255,7 @@ def unique_slug(session: Session, title: str) -> str:
 
 def _save(engine, *, keyword_id: str, keyword: str, outcome: str, reasons: list[str],
           draft: dict | None = None, sources: list[dict] | None = None, copied: float = 0.0,
-          ai=None) -> dict:
+          ai=None, seo_input: dict | None = None) -> dict:
     status = {"publish": "published", "review": "draft", "reject": "rejected"}[outcome]
     now = datetime.now(timezone.utc)
     with Session(engine) as session:
@@ -235,14 +264,20 @@ def _save(engine, *, keyword_id: str, keyword: str, outcome: str, reasons: list[
         if draft:
             post.title = draft["title"].strip()[:200]
             post.summary = (draft.get("summary") or "").strip()
-            post.content = {"intro": draft.get("intro", ""), "points": draft["points"],
-                            "takeaway": draft.get("takeaway", ""), "faq": draft.get("faq") or []}
+            post.content = seo_content(draft)
             post.tool_slugs = draft.get("tools_to_try") or []
             if status != "rejected":
                 post.slug = unique_slug(session, post.title)
+        seo = None
+        if draft and seo_input is not None and status != "rejected":
+            seo = auto_seo(topic=keyword, title=post.title, summary=post.summary or "",
+                           content=post.content, suggestions=draft, tool_count=len(post.tool_slugs),
+                           taken=taken_keyphrases(session), **seo_input)
+            apply_seo(post, session, seo)
         post.decision = {"outcome": outcome, "reasons": reasons, "automatic": True,
                          "copy_ratio": copied, "confidence": (draft or {}).get("confidence"),
-                         "model": ai.model if ai else None, "decided_at": now.isoformat()}
+                         "model": ai.model if ai else None, "decided_at": now.isoformat(),
+                         **({"seo": seo.notes} if seo else {})}
         if status == "published":
             post.published_at = now
         session.add(post)
@@ -311,8 +346,11 @@ async def write_post(keyword_id: str | None = None, *, force: bool = False) -> d
     for p in clean["points"]:
         p["sources"] = [renum[n] for n in p["sources"]]
     kept = [dict(source_list[old - 1], n=new) for old, new in renum.items()]
+    # Automatic SEO: links only to the tools the post recommends (the AI judged them relevant).
+    chosen = [t for t in tools if t["slug"] in clean["tools_to_try"]]
     return await run_db(_save, engine, keyword_id=kid, keyword=keyword, outcome=outcome,
-                        reasons=reasons, draft=clean, sources=kept or source_list, copied=copied, ai=ai)
+                        reasons=reasons, draft=clean, sources=kept or source_list, copied=copied, ai=ai,
+                        seo_input={"tools": chosen})
 
 
 LOCK_KEY = "lock:blog:write"

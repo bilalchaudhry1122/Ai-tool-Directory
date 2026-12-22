@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
 import { adminFetch, ApiError, apiLogin } from "@/lib/admin-api";
 import { BLOG_TAG } from "@/lib/api";
-import type { AdminMedia } from "@/lib/admin-types";
+import type { AdminMedia, AutoSeoResult } from "@/lib/admin-types";
 import { SESSION_COOKIE } from "@/lib/admin-session";
 
 export type FormState =
@@ -54,6 +54,7 @@ export async function approveCandidate(id: string, _: FormState, fd: FormData): 
       method: "POST",
       body: JSON.stringify({
         name: str(fd, "name") || null,
+        tagline: str(fd, "tagline"),
         category: str(fd, "category"),
         description: str(fd, "description"),
         price_type: str(fd, "price_type") || "unknown",
@@ -84,6 +85,19 @@ export async function recheckCandidate(id: string) {
 export async function generateListing(id: string): Promise<void> {
   await adminFetch(`/admin/candidates/${id}/generate`, { method: "POST" });
   revalidatePath(`/admin/candidates/${id}`);
+}
+
+/** Ask the free AI to fill in the "write the listing yourself" form. Publishes nothing. */
+export async function draftListing(id: string): Promise<FormState> {
+  let res: { status: string; reason?: string };
+  try {
+    res = await adminFetch(`/admin/candidates/${id}/draft`, { method: "POST" });
+  } catch (err) {
+    return { error: message(err) };
+  }
+  revalidatePath(`/admin/candidates/${id}`);
+  if (res.status === "ok") return { ok: "Filled in. Check every field before publishing." };
+  return { error: res.reason ?? "Could not fill in the form" };
 }
 
 export async function runPipelineNow() {
@@ -168,6 +182,8 @@ export async function saveSettings(_: FormState, fd: FormData): Promise<FormStat
         auto_publish_min_trust: Number(fd.get("auto_publish_min_trust")),
         auto_reject_max_trust: Number(fd.get("auto_reject_max_trust")),
         daily_ai_cap_usd: Number(fd.get("daily_ai_cap_usd")),
+        monthly_ai_cap_usd: Number(fd.get("monthly_ai_cap_usd")),
+        blog_ai_reserve_usd: Number(fd.get("blog_ai_reserve_usd")),
       }),
     });
     released = r.released_from_queue ?? 0;
@@ -344,6 +360,22 @@ export async function deleteBlogMedia(id: string): Promise<{ ok: boolean; error?
     return { ok: true };
   } catch (err) {
     return { ok: false, error: message(err) };
+  }
+}
+
+/** "Auto SEO": SEO fields for the text in the editor (the API saves nothing). */
+export async function autoSeoBlogPost(id: string, post: {
+  title: string; summary: string; focus_keyword: string; related_keywords: string[]; tags: string[];
+  content: AutoSeoResult["content"];
+}): Promise<{ result?: AutoSeoResult; error?: string }> {
+  try {
+    const result = await adminFetch<AutoSeoResult>(`/admin/blog/posts/${id}/auto-seo`, {
+      method: "POST",
+      body: JSON.stringify(post),
+    });
+    return { result };
+  } catch (err) {
+    return { error: message(err) };
   }
 }
 

@@ -28,7 +28,7 @@ The blog needs **nothing extra**: 1–2 posts a day fit inside the free AI allow
    - 58 live tools don't have search data yet.
 4. **Pages take 2–6 seconds to load during development**, because the database is far from the development PC. Hosting next to the database fixes this.
 5. **26 tools are waiting for a human decision** in the admin Review queue.
-6. **The AI cost estimate in settings is about 5× too low** for paid prices. It will be corrected when the paid key arrives.
+6. ~~**The AI cost estimate in settings is about 5× too low** for paid prices.~~ Fixed 18 December: prices corrected, and a $10 monthly cap (with $1 kept for the blog) now covers every AI job.
 7. **Some tool logos show as broken** (for example Facets). A fix is planned with the upcoming design update.
 
 ## Fixed on 8 December

@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { autoSeoBlogPost } from "@/app/admin/actions";
 import { PostCover } from "@/components/post-cover";
 import type { AdminBlogPost, AdminMedia, AdminRevision, BlogKeywordRow } from "@/lib/admin-types";
 import type { Outline } from "@/lib/post-outline";
@@ -144,7 +145,12 @@ export function SeoPanel({ draft, set, post, host, report, readability, media, o
       </div>
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="grid gap-4 p-4">
-        {tab === "SEO" ? <SeoTab draft={draft} set={set} host={host} report={report} /> : null}
+        {tab === "SEO" ? (
+          <>
+            <AutoSeo draft={draft} set={set} post={post} />
+            <SeoTab draft={draft} set={set} host={host} report={report} />
+          </>
+        ) : null}
         {tab === "Readability" ? (
           <>
             <p className={`text-sm font-semibold ${rr.color}`}>Readability {readability.score}/100 · {rr.label}</p>
@@ -155,6 +161,91 @@ export function SeoPanel({ draft, set, post, host, report, readability, media, o
         {tab === "Advanced" ? <AdvancedTab draft={draft} set={set} post={post} host={host} /> : null}
       </div>
     </section>
+  );
+}
+
+// Everything "Auto SEO" may change, so "Undo" can put it back.
+const AUTO_FIELDS = ["focus_keyword", "seo_title", "meta_description", "slug", "related_keywords", "tags",
+  "intro", "points", "takeaway", "faq"] as const;
+type AutoDone = { notes: string[]; ai: boolean; aiNote: string | null; before: Pick<Draft, (typeof AUTO_FIELDS)[number]> };
+
+/** "Auto SEO": the free AI suggests and our rules check every SEO field for the text in the
+ * editor (the same as the robots do for new posts). Nothing is saved until the admin saves. */
+function AutoSeo({ draft, set, post }: { draft: Draft; set: SetFn; post: AdminBlogPost }) {
+  const [pending, startTransition] = useTransition();
+  const [done, setDone] = useState<AutoDone | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  function run() {
+    const before = Object.fromEntries(AUTO_FIELDS.map((k) => [k, draft[k]])) as AutoDone["before"];
+    setError(null);
+    startTransition(async () => {
+      const res = await autoSeoBlogPost(post.id, {
+        title: draft.title, summary: draft.summary, focus_keyword: draft.focus_keyword,
+        related_keywords: draft.related_keywords, tags: draft.tags,
+        content: { intro: draft.intro, points: draft.points, takeaway: draft.takeaway, faq: draft.faq },
+      });
+      const r = res.result;
+      if (!r) {
+        setError(res.error ?? "Auto SEO did not work. Try again.");
+        return;
+      }
+      set("focus_keyword", r.focus_keyword);
+      set("seo_title", r.seo_title);
+      set("meta_description", r.meta_description);
+      if (r.slug) set("slug", r.slug);
+      set("related_keywords", r.related_keywords);
+      set("tags", r.tags);
+      set("intro", r.content.intro);
+      set("points", r.content.points);
+      set("takeaway", r.content.takeaway);
+      set("faq", r.content.faq);
+      setDone({ notes: r.notes, ai: r.ai, aiNote: r.ai_note, before });
+    });
+  }
+
+  function undo() {
+    if (!done) return;
+    for (const k of AUTO_FIELDS) set(k, done.before[k] as never);
+    setDone(null);
+  }
+
+  return (
+    <div className="grid gap-3 rounded-sm border border-signal/30 bg-signal-soft/50 p-3">
+      <div className="grid gap-1">
+        <p className="text-sm font-semibold">Auto SEO</p>
+        <p className="text-sm text-muted">
+          Fills in the focus keyword, SEO title, meta description, web address, related keywords and tags, and links
+          the text to our own tool pages. Check the result, then save.
+        </p>
+      </div>
+      <button type="button" onClick={run} disabled={pending} aria-busy={pending} className={`${btnSecondary} justify-self-start`}>
+        {pending ? "Filling in… (up to 30 seconds)" : done ? "Run Auto SEO again" : "Run Auto SEO"}
+      </button>
+      {error ? <p role="alert" className="text-sm text-[#b91c1c]">{error}</p> : null}
+      <div role="status" className="empty:hidden">
+        {done ? (
+          <div className="grid gap-2 text-sm">
+            <p className="font-medium">
+              {done.ai ? "Filled in with the free AI and checked by our rules." : "Filled in by our rules."} Not saved yet.
+            </p>
+            {done.aiNote ? <p className="text-muted">{done.aiNote}</p> : null}
+            <ul className="grid gap-1.5">
+              {done.notes.map((n) => (
+                <li key={n} className="flex gap-2">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-signal" aria-hidden />
+                  <span className="min-w-0 break-words">{n}</span>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={undo}
+              className="min-h-11 cursor-pointer justify-self-start text-sm font-medium text-signal hover:underline">
+              Undo Auto SEO
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

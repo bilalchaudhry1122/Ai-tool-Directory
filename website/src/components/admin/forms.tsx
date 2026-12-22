@@ -7,6 +7,7 @@ import {
   addDirectory,
   applyNormalize,
   approveCandidate,
+  draftListing,
   loginAction,
   previewNormalize,
   saveBlogSettings,
@@ -15,7 +16,7 @@ import {
   type FormState,
 } from "@/app/admin/actions";
 import { CATEGORIES } from "@/lib/categories";
-import type { AdminSettings, AdminTool, BlogSettings } from "@/lib/admin-types";
+import type { AdminSettings, AdminTool, BlogSettings, ReviewDraft } from "@/lib/admin-types";
 import { btnPrimary, btnSecondary, Field, inputCls } from "./ui";
 
 const PRICE_TYPES = ["unknown", "free", "freemium", "paid", "open-source"];
@@ -79,16 +80,33 @@ export function LoginForm() {
   );
 }
 
-export function ApproveForm({ id, name }: { id: string; name: string }) {
+/** Asks the free AI to fill in the form below; the page reloads with the new values. */
+export function DraftButton({ id, again }: { id: string; again: boolean }) {
+  const [state, action] = useActionState(draftListing.bind(null, id), undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3">
+      <SubmitButton pendingText="Filling in… (up to a minute)" className={btnSecondary}>
+        {again ? "Write again with AI" : "Fill in with AI"}
+      </SubmitButton>
+      <Feedback state={state} />
+    </form>
+  );
+}
+
+export function ApproveForm({ id, name, draft }: { id: string; name: string; draft?: ReviewDraft }) {
   const [state, action] = useActionState(approveCandidate.bind(null, id), undefined);
+  const v = state?.values;
   return (
     <form action={action} className="grid gap-4">
       <Field label="Listing name">
-        <input name="name" defaultValue={state?.values?.name ?? name} maxLength={512} className={inputCls} />
+        <input name="name" defaultValue={v?.name ?? draft?.name ?? name} maxLength={512} className={inputCls} />
+      </Field>
+      <Field label="Tagline" hint="One short line shown under the name (optional)">
+        <input name="tagline" defaultValue={v?.tagline ?? draft?.tagline ?? ""} maxLength={200} className={inputCls} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category">
-          <select name="category" required defaultValue={state?.values?.category ?? ""} className={inputCls}>
+          <select name="category" required defaultValue={v?.category ?? draft?.category ?? ""} className={inputCls}>
             <option value="" disabled>
               Choose one
             </option>
@@ -100,7 +118,7 @@ export function ApproveForm({ id, name }: { id: string; name: string }) {
           </select>
         </Field>
         <Field label="Pricing">
-          <select name="price_type" defaultValue={state?.values?.price_type ?? "unknown"} className={inputCls}>
+          <select name="price_type" defaultValue={v?.price_type ?? draft?.price_type ?? "unknown"} className={inputCls}>
             {PRICE_TYPES.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -118,13 +136,13 @@ export function ApproveForm({ id, name }: { id: string; name: string }) {
           required
           minLength={20}
           maxLength={2000}
-          rows={4}
-          defaultValue={state?.values?.description}
+          rows={draft ? 6 : 4}
+          defaultValue={v?.description ?? draft?.description}
           className={inputCls}
         />
       </Field>
       <Field label="Tags" hint="Comma separated, up to 10">
-        <input name="tags" defaultValue={state?.values?.tags} className={inputCls} />
+        <input name="tags" defaultValue={v?.tags ?? draft?.tags.join(", ")} className={inputCls} />
       </Field>
       <Feedback state={state} />
       <div>
@@ -267,7 +285,7 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
             className={inputCls}
           />
         </Field>
-        <Field label="Daily AI cap (USD)" hint="Pipeline pauses when reached">
+        <Field label="Daily AI cap (USD)" hint="All AI work pauses for the day when reached">
           <input
             name="daily_ai_cap_usd"
             type="number"
@@ -275,6 +293,30 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
             max={1000}
             step="0.01"
             defaultValue={settings.daily_ai_cap_usd}
+            className={inputCls}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Monthly AI cap (USD)" hint="All AI work stops for the rest of the month when reached">
+          <input
+            name="monthly_ai_cap_usd"
+            type="number"
+            min={0}
+            max={1000}
+            step="0.01"
+            defaultValue={settings.monthly_ai_cap_usd}
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Kept for the blog each month (USD)" hint="Tool listings stop early so the blog always has this much">
+          <input
+            name="blog_ai_reserve_usd"
+            type="number"
+            min={0}
+            max={1000}
+            step="0.01"
+            defaultValue={settings.blog_ai_reserve_usd}
             className={inputCls}
           />
         </Field>

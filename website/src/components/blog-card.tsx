@@ -114,6 +114,38 @@ export function FeaturedPost({ post }: { post: BlogCard }) {
   );
 }
 
+/** The end of a post: one clear next story to read, big enough to be the obvious next step. */
+export function UpNext({ post }: { post: BlogCard }) {
+  const guide = post.kind === "guide";
+  return (
+    <section aria-labelledby="up-next" className="mt-14">
+      <h2 id="up-next" className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Up next</h2>
+      <Link
+        href={postPath(post)}
+        style={topicStyle(post.keyword)}
+        className="card lift group mt-3 grid overflow-hidden sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
+      >
+        <PostVisual image={post.image} keyword={post.keyword} date={post.published_at} headlines={post.headlines} label={coverLabel(post)} />
+        <div className="flex flex-col justify-center p-5 md:p-8">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+            <span className="cat-text font-semibold">{guide ? "Guide" : "News"} · {post.keyword}</span>
+            <span aria-hidden>·</span>
+            <span>{post.reading_minutes} min read</span>
+          </p>
+          <p className="font-display mt-2 text-xl font-semibold leading-snug tracking-tight text-balance group-hover:text-(--cat) md:text-2xl">
+            {post.title}
+          </p>
+          {post.summary ? <p className="mt-2 line-clamp-2 text-muted">{post.summary}</p> : null}
+          <span className="cat-text mt-4 inline-flex items-center gap-1.5 text-sm font-semibold">
+            {guide ? "Read the guide" : "Read the roundup"}
+            <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </span>
+        </div>
+      </Link>
+    </section>
+  );
+}
+
 export function BlogList({ posts, cols = "md:grid-cols-2 xl:grid-cols-3" }: { posts: BlogCard[]; cols?: string }) {
   return (
     <ul className={`grid grid-cols-1 gap-4 ${cols}`}>

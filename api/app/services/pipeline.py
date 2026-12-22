@@ -27,10 +27,10 @@ from app.services.decision import copy_ratio, decide
 from app.services.fetcher import fetch_page
 from app.services.llm import (
     QuotaExhausted,
+    ai_budget,
     all_providers_paused,
     generate_listing,
     log_ai_call,
-    spent_today,
 )
 from app.services.publishing import DuplicateToolError, PublishError, create_tool_from_candidate
 from app.services.same_tool import dedupe_key, find_duplicate_tool
@@ -361,9 +361,9 @@ def _prepare_batch(engine, limit: int, force: bool):
         settings = settings_store.get_all(session)
         if not settings["pipeline_enabled"] and not force:
             return ("stop", {"status": "off", "processed": 0})
-        budget = float(settings["daily_ai_cap_usd"]) - spent_today(session)
-        if budget <= 0:
-            return ("stop", {"status": "daily_cap_reached", "processed": 0})
+        budget = ai_budget(session, settings)
+        if budget.status:
+            return ("stop", {"status": budget.status, "processed": 0})
         if all_providers_paused():
             return ("stop", {"status": "free_quota_used_up", "processed": 0})
         now = datetime.now(timezone.utc)
@@ -406,9 +406,9 @@ def _prepare_batch(engine, limit: int, force: bool):
         return ("go", ids, settings)
 
 
-def _spent_today(engine) -> float:
+def _budget_status(engine, settings: dict) -> str | None:
     with Session(engine) as session:
-        return spent_today(session)
+        return ai_budget(session, settings).status
 
 
 def _mark_error(engine, cid: uuid.UUID) -> None:
@@ -445,8 +445,9 @@ async def run_pipeline(limit: int = 25, *, concurrency: int = 3, force: bool = F
         async with sem:
             if counts["status"] != "ok":
                 return  # cap reached or free allowance used up: stop the batch
-            if await run_db(_spent_today, engine) >= float(settings["daily_ai_cap_usd"]):
-                counts["status"] = "daily_cap_reached"  # re-check the cap between items
+            stop = await run_db(_budget_status, engine, settings)  # re-check the caps between items
+            if stop:
+                counts["status"] = stop
                 return
             try:
                 res = await asyncio.wait_for(process_candidate(cid), timeout=ITEM_TIMEOUT_S)

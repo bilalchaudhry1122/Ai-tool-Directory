@@ -121,7 +121,10 @@ async function OverviewBody() {
               style={{ width: `${Math.min(100, (o.ai_cost_today_usd / Math.max(o.settings.daily_ai_cap_usd, 0.0001)) * 100)}%` }}
             />
           </div>
-          <p className="mt-2 text-sm text-muted">The pipeline pauses for the day when the cap is reached.</p>
+          <p className="mt-2 text-sm text-muted">
+            This month <span className="font-figures tabular-nums">${o.ai_cost_month_usd.toFixed(2)}</span> of $
+            {o.settings.monthly_ai_cap_usd.toFixed(2)}. All AI work pauses when either cap is reached.
+          </p>
         </section>
       </div>
 

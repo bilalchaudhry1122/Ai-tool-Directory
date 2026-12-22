@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -16,15 +17,18 @@ import {
 } from "@/components/news";
 import { ApiDown } from "@/components/tool-card";
 import { getPosts } from "@/lib/api";
+import { pagedPath, pageMeta } from "@/lib/seo";
 
 const PER_PAGE = 24;
 
-export const metadata = {
-  title: "Blog: AI news & guides",
-  description:
-    "The latest AI news by topic, written from the original reporting with every story linked to its source, plus plain-language guides to choosing AI tools.",
-  alternates: { canonical: "/blog" },
-};
+export async function generateMetadata({ searchParams }: PageProps<"/blog">): Promise<Metadata> {
+  return pageMeta({
+    title: "Blog: AI news & guides",
+    description:
+      "The latest AI news by topic, every story linked to its source, plus plain-language guides to choosing AI tools.",
+    path: pagedPath("/blog", await searchParams),
+  });
+}
 
 type Raw = { keyword?: string | string[]; page?: string | string[]; type?: string | string[]; tag?: string | string[] };
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
@@ -35,7 +39,7 @@ export default function BlogPage({ searchParams }: PageProps<"/blog">) {
       <Suspense
         fallback={
           <>
-            <Masthead />
+            <Masthead placeholder />
             <SectionNavPlaceholder />
             <p className="page-pad mx-auto max-w-7xl py-10 text-sm text-muted">Loading the blog…</p>
           </>

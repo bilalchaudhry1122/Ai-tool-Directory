@@ -13,6 +13,8 @@ DEFAULTS: dict = {
     "auto_publish_min_trust": 80,
     "auto_reject_max_trust": 40,
     "daily_ai_cap_usd": 1.0,
+    "monthly_ai_cap_usd": 10.0,    # every AI job stops for the month when reached
+    "blog_ai_reserve_usd": 1.0,     # of the monthly cap, kept for blog posts and guides
     "blog_enabled": False,           # the robot writes news roundups for the blog keywords
     "blog_auto_publish": False,      # if False, every post waits in admin Blog for approval
     "blog_posts_per_day": 2,         # published + waiting drafts per day (failed attempts not counted)
@@ -48,8 +50,8 @@ def validate(updates: dict) -> dict:
             raise ValueError(f"{key} must be a number")
         elif key.endswith("_trust") and not 0 <= value <= 100:
             raise ValueError(f"{key} must be 0-100")
-        elif key == "daily_ai_cap_usd" and not 0 <= value <= 1000:
-            raise ValueError("daily_ai_cap_usd must be 0-1000")
+        elif key.endswith("_usd") and not 0 <= value <= 1000:
+            raise ValueError(f"{key} must be 0-1000")
         elif key == "blog_posts_per_day" and (value != int(value) or not 0 <= value <= 10):
             raise ValueError("blog_posts_per_day must be a whole number 0-10")
         clean[key] = value

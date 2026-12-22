@@ -13,7 +13,9 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<HeaderShell />}>
         <SiteHeader />
       </Suspense>
-      <div className="flex-1">{children}</div>
+      {/* At least a screen tall: while a page streams in, the footer starts below the fold
+          instead of sitting under "Loading…" and jumping away (a large layout shift). */}
+      <div className="min-h-svh flex-1">{children}</div>
       <SiteFooter />
     </>
   );

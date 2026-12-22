@@ -34,6 +34,26 @@ export type Decision = {
   model: string | null;
   decided_at: string;
   tool_id?: string;
+  /** AI-filled values for the "write the listing yourself" form (nothing is published). */
+  draft?: ReviewDraft;
+  /** Why the last draft could not be written. */
+  draft_error?: { reason: string; at: string };
+};
+
+export type ReviewDraft = {
+  is_ai_tool: boolean;
+  confidence: number;
+  name: string;
+  tagline: string;
+  category: string;
+  price_type: string;
+  description: string;
+  tags: string[];
+  copy_ratio: number;
+  model: string | null;
+  /** Which facts it was written from, e.g. "page title", "search description". */
+  from: string[];
+  made_at: string;
 };
 
 export type ToolDetails = {
@@ -74,6 +94,9 @@ export type AdminSettings = {
   auto_publish_min_trust: number;
   auto_reject_max_trust: number;
   daily_ai_cap_usd: number;
+  monthly_ai_cap_usd: number;
+  /** Of the monthly cap, kept for blog posts and guides. */
+  blog_ai_reserve_usd: number;
 };
 
 export type Overview = {
@@ -83,6 +106,7 @@ export type Overview = {
   tools_by_status: Record<string, number>;
   needs_review: number;
   ai_cost_today_usd: number;
+  ai_cost_month_usd: number;
   settings: AdminSettings;
 };
 
@@ -124,6 +148,23 @@ export type CostRow = {
   cost_usd: number;
   input_tokens: number;
   output_tokens: number;
+};
+
+export type CostsData = {
+  days: number;
+  total_usd: number;
+  items: CostRow[];
+  budget: {
+    today_usd: number;
+    month_usd: number;
+    daily_cap_usd: number;
+    monthly_cap_usd: number;
+    blog_reserve_usd: number;
+    listings_status: string | null;
+    blog_status: string | null;
+    prices: { input_per_m: number; output_per_m: number; embed_per_m: number; model: string };
+  };
+  month_by_task: { task: string; calls: number; cost_usd: number }[];
 };
 
 export type ActivityRow = {
@@ -169,6 +210,8 @@ export type AdminBlogPost = {
     model?: string | null;
     decided_at?: string;
     admin_reason?: string;
+    /** What the automatic SEO filled in when the robot wrote the post. */
+    seo?: string[];
   } | null;
   source_count: number;
   published_at: string | null;
@@ -224,4 +267,28 @@ export type AdminRevision = {
   actor: string;
   note: string;
   changed: string[];
+};
+
+/** The editor's "Auto SEO" button: suggested SEO fields for the text in the editor (nothing saved). */
+export type AutoSeoResult = {
+  focus_keyword: string;
+  seo_title: string;
+  meta_description: string;
+  /** null = keep the web address (the post has been live). */
+  slug: string | null;
+  related_keywords: string[];
+  tags: string[];
+  /** The text with links to our own tool and category pages added. */
+  content: {
+    intro: string;
+    points: { heading: string; body: string; sources: number[]; tools: string[] }[];
+    takeaway: string;
+    faq: { question: string; answer: string }[];
+  };
+  /** Plain-language list of what was filled in. */
+  notes: string[];
+  /** True when the free AI suggested the fields (false: rules only). */
+  ai: boolean;
+  /** Why the AI was not used, if it was not. */
+  ai_note: string | null;
 };

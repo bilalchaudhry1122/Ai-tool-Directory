@@ -72,6 +72,14 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
             {(d?.reasons ?? []).map((r) => <li key={r}>{r}</li>)}
             {d?.admin_reason ? <li>Admin: {d.admin_reason}</li> : null}
           </ul>
+          {d?.seo?.length ? (
+            <>
+              <h3 className="mt-2 font-semibold">Automatic SEO</h3>
+              <ul className="list-disc pl-5 text-muted">
+                {d.seo.map((n) => <li key={n}>{n}</li>)}
+              </ul>
+            </>
+          ) : null}
           {p.sources?.length ? (
             <>
               <h3 className="mt-2 font-semibold">Sources the robot read</h3>
@@ -134,7 +142,7 @@ export default function BlogPostAdminPage({ params }: PageProps<"/admin/blog/[id
         </p>
         <ul className="list-disc pl-5">
           <li><strong>Post settings</strong>: publish date (a future time schedules the post), topic, tags, author, featured image, pin to the top of the blog.</li>
-          <li><strong>SEO</strong>: focus keyword, related keywords, SEO title, meta description, Google preview and the checklist.</li>
+          <li><strong>SEO</strong>: focus keyword, related keywords, SEO title, meta description, Google preview and the checklist. <strong>Run Auto SEO</strong> fills all of these in for you (and links the text to our own tool pages); check the result, then save. The robots already do this for every new post.</li>
           <li><strong>Readability</strong>: sentence and paragraph length, passive voice, transition words, reading ease.</li>
           <li><strong>Social</strong>: the title, text and picture Facebook, X, LinkedIn and WhatsApp show.</li>
           <li><strong>Advanced</strong>: hide from Google, link following, article type, canonical URL, breadcrumb title, cornerstone.</li>

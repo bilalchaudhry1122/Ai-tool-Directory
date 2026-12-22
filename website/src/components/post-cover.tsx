@@ -54,7 +54,8 @@ export function PostCover({
           </p>
           {variant !== "card" && count ? (
             <ol className="mt-[3cqw] hidden max-w-[78%] gap-[1.1cqw] @[30rem]:grid">
-              {headlines.slice(0, 3).map((h, i) => (
+              {/* a two-line topic leaves room for two cover lines on the wide hero */}
+              {headlines.slice(0, variant === "hero" && keyword.length > 12 ? 2 : 3).map((h, i) => (
                 <li key={h} className="flex gap-[1.6cqw] text-[max(0.75rem,2.2cqw)] font-medium leading-snug text-white/90">
                   <span className="font-figures text-white/60">{String(i + 1).padStart(2, "0")}</span>
                   <span className="truncate">{h}</span>

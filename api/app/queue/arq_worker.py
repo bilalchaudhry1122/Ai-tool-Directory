@@ -12,6 +12,7 @@ from app.core.langsmith_client import init_langsmith
 from app.core.sentry import init_sentry
 from app.queue.jobs import (
     ai_pipeline,
+    draft_review_queue,
     dummy_heartbeat,
     poll_directories,
     poll_github,
@@ -59,7 +60,8 @@ class WorkerSettings:
 
     functions = [dummy_heartbeat, poll_hackernews, poll_github, func(trust_checks, timeout=1100), func(poll_directories, timeout=1500),
                  func(ai_pipeline, timeout=1140), func(recheck_published, timeout=1800),
-                 func(write_blog_post, timeout=900), func(write_blog_guide, timeout=600), publish_scheduled]
+                 func(write_blog_post, timeout=900), func(write_blog_guide, timeout=600), publish_scheduled,
+                 func(draft_review_queue, timeout=600)]
     cron_jobs = [
         # Health signal twice an hour
         cron(dummy_heartbeat, minute={0, 30}, run_at_startup=False),
@@ -91,6 +93,8 @@ class WorkerSettings:
         cron(write_blog_guide, hour={2, 11, 20}, minute={50}, run_at_startup=False, timeout=600),
         # Blog: scheduled posts whose time has come are marked published (every 5 minutes)
         cron(publish_scheduled, minute=set(range(0, 60, 5)), run_at_startup=True, timeout=120),
+        # Review queue: AI drafts for tools whose website could not be read (8 an hour, at :35)
+        cron(draft_review_queue, minute={35}, run_at_startup=False, timeout=600),
         # Weekly re-check of live tools (Monday 03:30 UTC)
         cron(recheck_published, weekday={0}, hour={3}, minute={30}, run_at_startup=False, timeout=1800),
     ]

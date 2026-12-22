@@ -7,6 +7,26 @@ import { ToolLogo } from "@/components/tool-logo";
 import { getCategorySamples, getPosts, getStats, getTools } from "@/lib/api";
 import { CATEGORIES, catStyle, getCategory } from "@/lib/categories";
 import { fmtDay, listingPath } from "@/lib/format";
+import { SITE_URL } from "@/lib/api";
+import { SITE_NAME } from "@/lib/post-schema";
+import { ldJson, pageMeta } from "@/lib/seo";
+
+export const metadata = pageMeta({
+  title: "AI Tools Directory: safety-checked AI tools, explained",
+  description:
+    "Find the right AI tool for the job. Every listing is safety-checked and described in plain words from its own website, with pricing, features and alternatives.",
+  path: "/",
+});
+
+/** Tells search engines the site's name and who publishes it (shown beside results). */
+const SITE_LD = ldJson({
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: `${SITE_URL}/`, inLanguage: "en",
+      publisher: { "@id": `${SITE_URL}/#organization` } },
+    { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: SITE_NAME, url: `${SITE_URL}/` },
+  ],
+});
 
 function SectionHead({ id, title, sub, href, link }: { id: string; title: string; sub?: string; href?: string; link?: string }) {
   return (
@@ -47,6 +67,7 @@ export default async function Home() {
 
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_LD }} />
       {/* Dark, search-first top */}
       <section className="ink-grid border-b border-ink-line text-ink-text">
         <div className="page-pad mx-auto grid max-w-7xl items-center gap-12 py-14 md:py-20 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">

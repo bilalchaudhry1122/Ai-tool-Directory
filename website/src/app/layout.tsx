@@ -22,6 +22,10 @@ export const metadata: Metadata = {
   },
   description:
     "A living index of AI tools — browse by category with clear trust signals.",
+  applicationName: "AI Tools Directory",
+  // Pages without share tags of their own (error pages, for example) still get complete ones.
+  openGraph: { siteName: "AI Tools Directory", type: "website", locale: "en_US", images: ["/opengraph-image"] },
+  twitter: { card: "summary_large_image", images: ["/opengraph-image"] },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

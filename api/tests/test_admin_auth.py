@@ -42,6 +42,13 @@ def test_admin_requires_token(client):
     assert client.get("/admin/candidates", headers={"Authorization": "Bearer nope"}).status_code == 401
 
 
+def test_auto_seo_requires_token(client):
+    # It can spend AI calls, so only the admin may use it.
+    body = {"title": "t", "content": {"intro": "", "points": [], "takeaway": "", "faq": []}}
+    path = "/admin/blog/posts/00000000-0000-0000-0000-000000000000/auto-seo"
+    assert client.post(path, json=body).status_code == 401
+
+
 @pytest.mark.parametrize("path", ["/sources", "/candidates", "/source-runs"])
 def test_discovery_endpoints_require_token(client, path):
     # These list unchecked and rejected sites (some unsafe) and internal errors.
@@ -80,3 +87,8 @@ def test_settings_validation():
                 {"daily_ai_cap_usd": True}):
         with pytest.raises(ValueError):
             settings_store.validate(bad)
+
+
+def test_review_draft_requires_token(client):
+    # It spends AI calls, so only the admin may use it.
+    assert client.post("/admin/candidates/00000000-0000-0000-0000-000000000000/draft").status_code == 401

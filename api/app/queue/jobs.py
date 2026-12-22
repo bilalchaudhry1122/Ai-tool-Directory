@@ -204,3 +204,12 @@ async def recheck_published(ctx: dict) -> dict:
                              entity_id=str(tid), detail={"name": tool.name, "score": res.score})
             session.commit()
     return {"checked": len(rows), "removed": removed}
+
+
+async def draft_review_queue(ctx: dict) -> dict:
+    """Review queue: draft listings for tools whose website our reader could not read (a few per run)."""
+    from app.services.review_draft import draft_review_queue as run
+
+    res = await run()
+    logger.info("draft_review_queue %s", res)
+    return res

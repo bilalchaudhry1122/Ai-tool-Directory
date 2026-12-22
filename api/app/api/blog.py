@@ -20,10 +20,13 @@ from app.db.models.blog import BlogKeyword, BlogMedia, BlogPost, BlogPostRevisio
 from app.db.models.tool import Tool
 from app.db.session import get_session
 from app.services.activity import log_activity
-from app.services.blog import run_blog, slug_taken, unique_slug
-from app.services.blog_editor import EditError, PostEdit, as_utc, changed_fields, clean_edit
+from app.services import settings_store
+from app.services.blog import run_blog, slug_taken, taken_keyphrases, unique_slug
+from app.services.blog_editor import EditContent, EditError, PostEdit, as_utc, changed_fields, clean_edit
 from app.services.blog_media import MAX_UPLOAD_BYTES, MediaError, process_image
+from app.services.blog_seo import auto_seo, body_parts, plain
 from app.services.guides import run_guide
+from app.services.llm import QuotaExhausted, ai_budget, all_providers_paused, generate_seo, log_ai_call
 
 admin_router = APIRouter(prefix="/admin/blog", tags=["admin-blog"], dependencies=[Depends(require_admin)])
 public_router = APIRouter(prefix="/public/blog", tags=["public"])
@@ -468,6 +471,77 @@ def reject_post(post_id: str, body: RejectIn, actor: str = Depends(require_admin
                  entity_id=post_id, detail={"title": p.title, "reason": body.reason})
     session.commit()
     return _admin_post(p)
+
+
+class AutoSeoIn(BaseModel):
+    """What is in the editor right now (it may not be saved yet)."""
+    title: str = Field(max_length=200)
+    summary: str = Field(default="", max_length=600)
+    focus_keyword: str = Field(default="", max_length=80)
+    related_keywords: list[str] = Field(default_factory=list, max_length=10)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    content: EditContent
+    use_ai: bool = True
+
+
+def _seo_prompt(p: BlogPost, body: AutoSeoIn) -> str:
+    text = "\n\n".join(plain(x) for x in body_parts(body.content.model_dump()) if x.strip())
+    heads = [x.heading for x in body.content.points if x.heading.strip()]
+    return (f"Topic: {p.keyword}\nKind: {'buyer guide' if p.kind == 'guide' else 'news roundup'}\n"
+            f"Title: {body.title}\nSummary: {body.summary}\nSection headings: {'; '.join(heads)}\n\n"
+            f"POST TEXT:\n{text[:7000]}")
+
+
+@admin_router.post("/posts/{post_id}/auto-seo")
+def auto_seo_post(post_id: str, body: AutoSeoIn, session: Session = Depends(get_session)) -> dict:
+    """The editor's "Auto SEO" button: fills in every SEO field for the text in the editor.
+    Saves nothing; the admin checks the fields and saves. The free AI suggests, the same rules
+    the robots use check every suggestion (and fill in alone when the AI is busy)."""
+    p = session.get(BlogPost, _uuid(post_id))
+    if p is None:
+        raise HTTPException(404, "Post not found")
+    if not body.title.strip() or not any(x.body.strip() for x in body.content.points):
+        raise HTTPException(422, "Write the title and at least one section first.")
+    suggestions: dict = {}
+    ai_note = None
+    if body.use_ai:
+        budget = ai_budget(session, settings_store.get_all(session), blog=True)
+        if all_providers_paused():
+            ai_note = "The free AI is resting until its daily reset, so the rules filled in the fields alone."
+        elif budget.status:
+            ai_note = f"{budget.reason}, so the rules filled in the fields alone."
+        else:
+            try:
+                ai = generate_seo(_seo_prompt(p, body))
+                suggestions = ai.listing.model_dump()
+                log_ai_call(session, ai, candidate_id=None, task="blog_seo")
+                session.commit()
+            except QuotaExhausted:
+                ai_note = "The free AI is resting until its daily reset, so the rules filled in the fields alone."
+            except Exception:  # noqa: BLE001
+                ai_note = "The AI did not answer, so the rules filled in the fields alone."
+    # What the admin already chose comes first; the AI's ideas are added after it.
+    suggestions["related_keywords"] = [*body.related_keywords, *(suggestions.get("related_keywords") or [])]
+    suggestions["tags"] = [*body.tags, *(suggestions.get("tags") or [])]
+    names = dict(session.query(Tool.slug, Tool.name).filter(Tool.slug.in_(p.tool_slugs or [])).all())
+    tools = [{"slug": s, "name": names[s]} for s in (p.tool_slugs or []) if s in names]
+    r = auto_seo(topic=p.keyword, title=body.title.strip(), summary=body.summary.strip(),
+                 content=body.content.model_dump(), suggestions=suggestions, tools=tools,
+                 tool_count=len(p.tool_slugs or []), taken=taken_keyphrases(session, exclude_id=p.id),
+                 current_focus=body.focus_keyword)
+    notes = list(r.notes)
+    slug = None
+    if p.published_at is None:  # never been live: the address can still change freely
+        slug, n = r.slug, 2
+        while slug_taken(session, slug, exclude_id=p.id):
+            slug, n = f"{r.slug}-{n}", n + 1
+    else:
+        notes = [x for x in notes if not x.startswith("Web address:")]
+        notes.append("Web address kept: the post has been live, and a new address can cost its place in Google")
+    return {"focus_keyword": r.focus_keyword, "seo_title": r.seo_title,
+            "meta_description": r.meta_description, "slug": slug, "related_keywords": r.related_keywords,
+            "tags": r.tags, "content": r.content, "notes": notes, "ai": bool(suggestions.get("seo_title")),
+            "ai_note": ai_note}
 
 
 class WriteIn(BaseModel):
